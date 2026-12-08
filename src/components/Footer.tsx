@@ -61,7 +61,7 @@ export function Footer({ onSelectGarment }: FooterProps) {
               VISIT
             </h3>
             <div className="space-y-2.5 text-[#d9d4cd]">
-              <p>The studio, Porto</p>
+              <p>SUBH Studio · By appointment</p>
               <p>Thursday to Saturday</p>
               <p className="font-mono text-[11px] tabular-nums">11:00 – 19:00</p>
               <div className="pt-2 space-y-2">

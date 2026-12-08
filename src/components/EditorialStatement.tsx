@@ -98,7 +98,7 @@ export function EditorialStatement() {
         {/* Subtle bottom-left editorial workshop tag */}
         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8 lg:p-10 bg-gradient-to-t from-[#13110f]/40 via-transparent to-transparent">
           <p className="font-mono text-[9.5px] tracking-[0.2em] uppercase text-[#ebe7e1]/90">
-            The Studio · Porto · Pattern Table &amp; Autumn Rail
+            SUBH Studio · Pattern Table &amp; Autumn 26 Rail
           </p>
         </div>
       </div>

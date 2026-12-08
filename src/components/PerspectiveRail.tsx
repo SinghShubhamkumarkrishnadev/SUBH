@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, MoveHorizontal } from "lucide-react";
 import { COLLECTION, type Garment } from "@/data/collection";
 import { getGsap } from "@/lib/gsap";
 
@@ -24,9 +24,12 @@ const ACTIVE_HOOK_X = 29; // % of stage width
 export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
+  const [showGuide, setShowGuide] = useState(true);
   const prevIndexRef = useRef(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const infoRef = useRef<HTMLDivElement | null>(null);
+  const guideRef = useRef<HTMLDivElement | null>(null);
+  const guideIconRef = useRef<HTMLSpanElement | null>(null);
   const pendulumRefs = useRef<(HTMLDivElement | null)[]>([]);
   const swipeState = useRef<{
     startX: number;
@@ -35,22 +38,112 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
     lockedAxis: "h" | "v" | null;
   } | null>(null);
   const didSwipeRef = useRef(false);
+  const guideDismissedRef = useRef(false);
   const wheelLockRef = useRef<number>(0);
+
+  const dismissGuide = useCallback(() => {
+    if (guideDismissedRef.current) return;
+    guideDismissedRef.current = true;
+    const { gsap } = getGsap();
+    if (guideRef.current) {
+      gsap.to(guideRef.current, {
+        opacity: 0,
+        y: 6,
+        duration: 0.28,
+        ease: "power2.out",
+        onComplete: () => setShowGuide(false),
+      });
+    } else {
+      setShowGuide(false);
+    }
+  }, []);
 
   const activeGarment = COLLECTION[activeIndex];
 
-  const goTo = useCallback((nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(COLLECTION.length - 1, nextIdx));
-    setActiveIndex(clamped);
-  }, []);
+  const goTo = useCallback(
+    (nextIdx: number) => {
+      dismissGuide();
+      const clamped = Math.max(0, Math.min(COLLECTION.length - 1, nextIdx));
+      setActiveIndex(clamped);
+    },
+    [dismissGuide]
+  );
 
   const handlePrev = useCallback(() => {
+    dismissGuide();
     setActiveIndex((prev) => (prev > 0 ? prev - 1 : COLLECTION.length - 1));
-  }, []);
+  }, [dismissGuide]);
 
   const handleNext = useCallback(() => {
+    dismissGuide();
     setActiveIndex((prev) => (prev < COLLECTION.length - 1 ? prev + 1 : 0));
-  }, []);
+  }, [dismissGuide]);
+
+  // First-load onboarding hint: gently nudges the front garment along the rail + animates swipe guide
+  useEffect(() => {
+    const { gsap } = getGsap();
+    const ctx = gsap.context(() => {
+      if (guideRef.current) {
+        gsap.fromTo(
+          guideRef.current,
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.55, delay: 0.35, ease: "power3.out" }
+        );
+      }
+      if (guideIconRef.current) {
+        gsap.fromTo(
+          guideIconRef.current,
+          { x: -6 },
+          {
+            x: 6,
+            duration: 0.85,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut",
+          }
+        );
+      }
+
+      const activeCloth = pendulumRefs.current[0];
+      if (activeCloth) {
+        const tl = gsap.timeline({ delay: 0.55 });
+        tl.to(activeCloth, {
+          x: -26,
+          rotation: -3.2,
+          duration: 0.48,
+          ease: "power2.out",
+        })
+          .to(activeCloth, {
+            x: 0,
+            rotation: 0,
+            duration: 1.25,
+            ease: "elastic.out(1, 0.38)",
+          })
+          .to(activeCloth, {
+            x: -20,
+            rotation: -2.4,
+            duration: 0.42,
+            delay: 0.6,
+            ease: "power2.out",
+          })
+          .to(activeCloth, {
+            x: 0,
+            rotation: 0,
+            duration: 1.2,
+            ease: "elastic.out(1, 0.4)",
+          });
+      }
+    });
+
+    const autoTimer = window.setTimeout(() => {
+      dismissGuide();
+    }, 5600);
+
+    return () => {
+      window.clearTimeout(autoTimer);
+      ctx.revert();
+    };
+  }, [dismissGuide]);
 
   // Animate right-side metadata + realistic pendulum swing inertia on garments when rail moves
   useEffect(() => {
@@ -150,6 +243,7 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
     }
     if (s.lockedAxis === "h") {
       didSwipeRef.current = true;
+      dismissGuide();
       // Subtle live tactile drag follow along the rail (clamped +/- 70px)
       setDragOffsetPx(Math.max(-70, Math.min(70, dx * 0.45)));
     }
@@ -343,6 +437,24 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
                 </button>
               );
             })}
+
+            {/* First-Load Swipe Onboarding Guide Pill */}
+            {showGuide && (
+              <div
+                ref={guideRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-[6%] sm:bottom-[5%] left-[29%] -translate-x-1/2 z-40 whitespace-nowrap"
+              >
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#13110f]/88 text-[#ebe7e1] backdrop-blur-md border border-[#ebe7e1]/15 shadow-[0_10px_24px_rgba(19,17,15,0.2)]">
+                  <span ref={guideIconRef} className="inline-flex items-center">
+                    <MoveHorizontal className="w-3.5 h-3.5 text-[#ebe7e1]" />
+                  </span>
+                  <span className="font-mono text-[9.5px] tracking-[0.14em] uppercase">
+                    Swipe or drag cloth
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
