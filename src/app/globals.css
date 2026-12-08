@@ -1,26 +1,82 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --wall-top: #ebe7e1;
+  --wall-mid: #e7e2df;
+  --wall-floor: #ddd9d1;
+  --detail-stone: #d7d5d1;
+  --surface-pill: #e6e2dc;
+  --ink: #171614;
+  --ink-muted: #6e6a64;
+  --ink-subtle: #8b867f;
+  --hairline: rgba(23, 22, 20, 0.12);
+  --hairline-strong: rgba(23, 22, 20, 0.22);
+  --footer-bg: #13110f;
+  --footer-ink: #ebe7e1;
+  --footer-label: #7c7770;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-wall: var(--wall-top);
+  --color-wall-mid: var(--wall-mid);
+  --color-wall-floor: var(--wall-floor);
+  --color-ink: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-footer: var(--footer-bg);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  background-color: var(--wall-top);
+  color: var(--ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--wall-top);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Studio ambient plaster wall + subtle floor vignette */
+.studio-wall-bg {
+  background:
+    radial-gradient(ellipse 75% 55% at 42% 38%, rgba(255, 253, 249, 0.45) 0%, transparent 70%),
+    linear-gradient(180deg, #ebe7e1 0%, #e7e2df 62%, #ddd9d1 100%);
+}
+
+/* Soft studio drop shadow tailored for transparent hanging garments */
+.garment-shadow {
+  filter: drop-shadow(0 18px 26px rgba(23, 22, 20, 0.13)) drop-shadow(0 4px 8px rgba(23, 22, 20, 0.08));
+}
+
+.garment-shadow-soft {
+  filter: drop-shadow(0 12px 16px rgba(23, 22, 20, 0.10));
+}
+
+.model-shadow {
+  filter: drop-shadow(0 22px 28px rgba(23, 22, 20, 0.14));
+}
+
+/* Perspective container for 3D drag-to-turn garment view */
+.perspective-stage {
+  perspective: 1400px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+/* Hide scrollbars while preserving scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
