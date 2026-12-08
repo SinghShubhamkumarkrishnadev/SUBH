@@ -99,7 +99,7 @@ export function BagDrawer() {
               </div>
               <p className="font-serif text-2xl text-[#171614]">Order reserved</p>
               <p className="text-xs text-[#6e6a64] mt-1.5 max-w-[240px]">
-                Thank you. This is a HALE Studio preview — no payment was processed.
+                Thank you. This is a SUBH Studio preview — no payment was processed.
               </p>
             </div>
           ) : items.length === 0 ? (

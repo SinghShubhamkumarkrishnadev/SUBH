@@ -60,22 +60,22 @@ export function EditorialStatement() {
       ref={sectionRef}
       className="relative w-full bg-[#ebe7e1] overflow-hidden"
     >
-      {/* Part 1: "Cut once. HALE Worn for years." */}
+      {/* Part 1: "Cut once. SUBH Worn for years." */}
       <div className="min-h-[78svh] sm:min-h-[92svh] flex flex-col items-center justify-center px-5 py-24 sm:py-32 text-center">
         <p className="font-serif text-[clamp(2rem,3.6vw,3.1rem)] leading-tight text-[#171614] mb-3 sm:mb-4">
           Cut once.
         </p>
 
-        {/* Giant Image-Masked HALE Wordmark */}
+        {/* Giant Image-Masked SUBH Wordmark */}
         <div
           ref={wordmarkRef}
-          aria-label="HALE"
+          aria-label="SUBH"
           className="font-sans font-bold uppercase tracking-[0.04em] leading-[0.86] select-none text-[clamp(5.2rem,22vw,18.5rem)] bg-cover bg-center bg-clip-text text-transparent"
           style={{
             backgroundImage: "url('/images/editorial/workshop.jpg')",
           }}
         >
-          HALE
+          SUBH
         </div>
 
         <p className="font-serif italic text-[clamp(1.75rem,3vw,2.6rem)] leading-tight text-[#5c5852] mt-4 sm:mt-5">
@@ -88,7 +88,7 @@ export function EditorialStatement() {
         <div ref={workshopImgRef} className="absolute inset-0 w-full h-full">
           <Image
             src="/images/editorial/workshop.jpg"
-            alt="HALE Studio tailoring workshop in Porto with pattern table, shears, and corduroy chore jacket"
+            alt="SUBH Studio tailoring workshop in Porto with pattern table, shears, and corduroy chore jacket"
             fill
             sizes="100vw"
             className="object-cover object-center"

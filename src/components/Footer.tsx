@@ -91,24 +91,24 @@ export function Footer({ onSelectGarment }: FooterProps) {
           </div>
         </div>
 
-        {/* Giant Textile-Masked HALE Wordmark */}
+        {/* Giant Textile-Masked SUBH Wordmark */}
         <div className="mt-14 sm:mt-20 select-none overflow-hidden">
           <div
-            aria-label="HALE"
+            aria-label="SUBH"
             className="font-sans font-bold uppercase tracking-[0.04em] leading-[0.82] text-center text-[clamp(5.2rem,24.5vw,22rem)] bg-cover bg-center bg-clip-text text-transparent"
             style={{
               backgroundImage: "url('/images/editorial/textile-footer.jpg')",
             }}
           >
-            HALE
+            SUBH
           </div>
         </div>
 
         {/* Bottom Legal & Back to Rail Bar */}
         <div className="mt-6 pt-5 border-t border-[#ebe7e1]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[10px] text-[#7c7770]">
-          <p className="font-mono tracking-[0.06em]">© 2026 HALE Studio</p>
+          <p className="font-mono tracking-[0.06em]">© 2026 SUBH Studio</p>
           <p className="max-w-[520px]">
-            HALE is a demo brand. Clothing, names and prices are placeholders for this
+            SUBH is a demo brand. Clothing, names and prices are placeholders for this
             interactive rail showcase.
           </p>
           <button

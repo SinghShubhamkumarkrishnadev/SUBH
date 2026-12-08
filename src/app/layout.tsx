@@ -21,7 +21,7 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "HALE — Autumn 26 · The Autumn Rail",
+  title: "SUBH — Autumn 26 · The Autumn Rail",
   description:
     "Eight everyday architectural menswear pieces on a single interactive studio rail. Cut once. Worn for years.",
 };

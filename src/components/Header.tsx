@@ -27,7 +27,7 @@ export function Header({ onNavigate }: HeaderProps) {
         onClick={(e) => handleLink(e, "rail")}
         className="text-[12px] sm:text-[13px] font-medium tracking-[0.28em] text-[#171614] uppercase select-none"
       >
-        HALE
+        SUBH
       </a>
 
       {/* Desktop Center Navigation */}

@@ -1,12 +1,61 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
-import type { Garment, GarmentSize } from "@/data/collection";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
+import { COLLECTION, type Garment, type GarmentSize } from "@/data/collection";
 
 export interface BagItem {
   garment: Garment;
   size: GarmentSize;
   quantity: number;
+}
+
+interface StoredBagEntry {
+  id: string;
+  size: GarmentSize;
+  quantity: number;
+}
+
+const STORAGE_KEY = "subh-studio-bag-v1";
+const BAG_CHANGE_EVENT = "subh-bag-change";
+
+function subscribeBag(callback: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(BAG_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(BAG_CHANGE_EVENT, callback);
+  };
+}
+
+function getBagSnapshot(): string {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+
+function getServerBagSnapshot(): string {
+  return "[]";
+}
+
+function writeBagEntries(entries: StoredBagEntry[]) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    window.dispatchEvent(new Event(BAG_CHANGE_EVENT));
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 interface BagContextValue {
@@ -25,47 +74,83 @@ interface BagContextValue {
 const BagContext = createContext<BagContextValue | null>(null);
 
 export function BagProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<BagItem[]>([]);
+  const rawSnapshot = useSyncExternalStore(
+    subscribeBag,
+    getBagSnapshot,
+    getServerBagSnapshot
+  );
   const [isOpen, setIsOpen] = useState(false);
 
-  const addItem = useCallback((garment: Garment, size: GarmentSize) => {
-    setItems((prev) => {
-      const idx = prev.findIndex(
-        (item) => item.garment.id === garment.id && item.size === size
-      );
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
-        return next;
-      }
-      return [...prev, { garment, size, quantity: 1 }];
-    });
-  }, []);
+  const items = useMemo<BagItem[]>(() => {
+    try {
+      const parsed = JSON.parse(rawSnapshot) as StoredBagEntry[];
+      return parsed
+        .map((entry) => {
+          const garment = COLLECTION.find((g) => g.id === entry.id);
+          if (!garment || entry.quantity <= 0) return null;
+          return { garment, size: entry.size, quantity: entry.quantity };
+        })
+        .filter((x): x is BagItem => x !== null);
+    } catch {
+      return [];
+    }
+  }, [rawSnapshot]);
 
-  const removeItem = useCallback((garmentId: string, size: GarmentSize) => {
-    setItems((prev) =>
-      prev.filter((item) => !(item.garment.id === garmentId && item.size === size))
-    );
-  }, []);
+  const addItem = useCallback(
+    (garment: Garment, size: GarmentSize) => {
+      const current: StoredBagEntry[] = items.map((item) => ({
+        id: item.garment.id,
+        size: item.size,
+        quantity: item.quantity,
+      }));
+      const idx = current.findIndex((e) => e.id === garment.id && e.size === size);
+      if (idx >= 0) {
+        current[idx] = { ...current[idx], quantity: current[idx].quantity + 1 };
+      } else {
+        current.push({ id: garment.id, size, quantity: 1 });
+      }
+      writeBagEntries(current);
+    },
+    [items]
+  );
+
+  const removeItem = useCallback(
+    (garmentId: string, size: GarmentSize) => {
+      const next = items
+        .filter((item) => !(item.garment.id === garmentId && item.size === size))
+        .map((item) => ({
+          id: item.garment.id,
+          size: item.size,
+          quantity: item.quantity,
+        }));
+      writeBagEntries(next);
+    },
+    [items]
+  );
 
   const updateQuantity = useCallback(
     (garmentId: string, size: GarmentSize, delta: number) => {
-      setItems((prev) =>
-        prev
-          .map((item) => {
-            if (item.garment.id === garmentId && item.size === size) {
-              const nextQty = item.quantity + delta;
-              return nextQty > 0 ? { ...item, quantity: nextQty } : null;
-            }
-            return item;
-          })
-          .filter((x): x is BagItem => x !== null)
-      );
+      const next = items
+        .map((item) => {
+          if (item.garment.id === garmentId && item.size === size) {
+            const qty = item.quantity + delta;
+            return qty > 0
+              ? { id: item.garment.id, size: item.size, quantity: qty }
+              : null;
+          }
+          return {
+            id: item.garment.id,
+            size: item.size,
+            quantity: item.quantity,
+          };
+        })
+        .filter((x): x is StoredBagEntry => x !== null);
+      writeBagEntries(next);
     },
-    []
+    [items]
   );
 
-  const clearBag = useCallback(() => setItems([]), []);
+  const clearBag = useCallback(() => writeBagEntries([]), []);
   const openBag = useCallback(() => setIsOpen(true), []);
   const closeBag = useCallback(() => setIsOpen(false), []);
 
@@ -92,7 +177,18 @@ export function BagProvider({ children }: { children: React.ReactNode }) {
       openBag,
       closeBag,
     }),
-    [items, isOpen, totalCount, subtotal, addItem, removeItem, updateQuantity, clearBag, openBag, closeBag]
+    [
+      items,
+      isOpen,
+      totalCount,
+      subtotal,
+      addItem,
+      removeItem,
+      updateQuantity,
+      clearBag,
+      openBag,
+      closeBag,
+    ]
   );
 
   return <BagContext.Provider value={value}>{children}</BagContext.Provider>;

@@ -15,6 +15,7 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const infoRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const wheelLockRef = useRef<number>(0);
 
   const activeGarment = COLLECTION[activeIndex];
 
@@ -83,13 +84,24 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
         {/* Left/Center: Perspective Clothing Rack */}
         <div
           ref={stageRef}
-          onTouchStart={(e) => {
-            touchStartX.current = e.touches[0].clientX;
+          onWheel={(e) => {
+            // Horizontal trackpad/wheel gesture flips rail without trapping vertical page scroll
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 22) {
+              e.preventDefault();
+              const now = Date.now();
+              if (now - wheelLockRef.current < 320) return;
+              wheelLockRef.current = now;
+              if (e.deltaX > 0) handleNext();
+              else handlePrev();
+            }
           }}
-          onTouchEnd={(e) => {
+          onPointerDown={(e) => {
+            touchStartX.current = e.clientX;
+          }}
+          onPointerUp={(e) => {
             if (touchStartX.current === null) return;
-            const dx = e.changedTouches[0].clientX - touchStartX.current;
-            if (Math.abs(dx) > 40) {
+            const dx = e.clientX - touchStartX.current;
+            if (Math.abs(dx) > 45) {
               if (dx < 0) handleNext();
               else handlePrev();
             }
