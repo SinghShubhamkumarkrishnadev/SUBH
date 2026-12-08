@@ -11,37 +11,46 @@ interface WholeRailGalleryProps {
 }
 
 export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "error" | "subscribed">("idle");
   const lastX = useRef<number>(0);
+  const swingRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const handleBrushPast = (
-    e: React.MouseEvent<HTMLButtonElement>,
-    garmentId: string
-  ) => {
-    setHoveredId(garmentId);
-    const dx = e.clientX - lastX.current;
-    lastX.current = e.clientX;
-    const swayAngle = dx >= 0 ? 5.5 : -5.5;
-
-    const { gsap } = getGsap();
-    const el = e.currentTarget.querySelector("[data-hanger-swing]");
+  const impulseHanger = (index: number, angle: number) => {
+    const el = swingRefs.current[index];
     if (!el) return;
-
+    const { gsap } = getGsap();
     gsap.killTweensOf(el);
     gsap.to(el, {
-      rotation: swayAngle,
-      duration: 0.22,
+      rotation: angle,
+      duration: 0.24,
       ease: "power2.out",
       onComplete: () => {
         gsap.to(el, {
           rotation: 0,
-          duration: 1.35,
-          ease: "elastic.out(1, 0.32)",
+          duration: 1.5,
+          ease: "elastic.out(1, 0.30)",
         });
       },
     });
+  };
+
+  const handleBrushPast = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    idx: number
+  ) => {
+    setHoveredIdx(idx);
+    const dx = e.clientX - lastX.current;
+    lastX.current = e.clientX;
+    // Clamp velocity into natural physical swing (-8.5deg .. +8.5deg)
+    const rawImpulse = dx === 0 ? 5.5 : dx * 0.55;
+    const swayAngle = Math.max(-8.5, Math.min(8.5, Math.abs(rawImpulse) < 2.2 ? (dx >= 0 ? 4.5 : -4.5) : rawImpulse));
+
+    impulseHanger(idx, swayAngle);
+    // Sympathetic ripple to neighboring hangers
+    if (idx > 0) impulseHanger(idx - 1, swayAngle * 0.4);
+    if (idx < COLLECTION.length - 1) impulseHanger(idx + 1, swayAngle * 0.4);
   };
 
   const handleNewsletter = (e: React.FormEvent) => {
@@ -72,58 +81,91 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
 
       {/* Full-Width Horizontal Rail + 8 Hanging Pieces */}
       <div className="relative w-full">
-        {/* Continuous Straight Steel Bar */}
-        <div
-          aria-hidden="true"
-          className="absolute top-[11px] sm:top-[14px] left-0 right-0 h-[2px] bg-[#171614] z-10 pointer-events-none"
-        />
+        {/* Rail + Garments Wrapper (no extra height below so 9.0435% aligns dead-center on every hook!) */}
+        <div className="relative w-full">
+          {/* Continuous Straight Brushed Steel Bar aligned to exact 9.0435% hook saddle! */}
+          <div
+            aria-hidden="true"
+            className="hidden md:block absolute left-0 right-0 h-[3px] -translate-y-1/2 z-0 pointer-events-none"
+            style={{
+              top: "9.0435%",
+              background: "linear-gradient(180deg, #4b4742 0%, #1c1a18 50%, #11100f 100%)",
+              boxShadow: "0 2px 5px rgba(23,22,20,0.16)",
+            }}
+          />
 
-        {/* 8 Garments Side-by-Side (Scrollable strip on tiny screens, 8-column rail on desktop) */}
-        <div className="max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8 flex md:grid md:grid-cols-8 items-start overflow-x-auto md:overflow-visible no-scrollbar gap-0">
-          {COLLECTION.map((item) => {
-            const isHovered = hoveredId === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onMouseEnter={(e) => handleBrushPast(e, item.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onClick={() => onSelectGarment(item)}
-                aria-label={`Open ${item.title} ${item.colorway}`}
-                className="group relative shrink-0 w-[130px] sm:w-[155px] md:w-full flex flex-col items-center cursor-pointer focus:outline-none pb-6"
-              >
+          {/* Mobile rail bar (matches 140px width -> 178.9px height -> 9.0435% = 16.2px) */}
+          <div
+            aria-hidden="true"
+            className="md:hidden absolute left-0 right-0 h-[2.5px] -translate-y-1/2 z-0 pointer-events-none"
+            style={{
+              top: "16.2px",
+              background: "linear-gradient(180deg, #4b4742 0%, #1c1a18 50%, #11100f 100%)",
+              boxShadow: "0 2px 4px rgba(23,22,20,0.16)",
+            }}
+          />
+
+          {/* 8 Garments Row */}
+          <div className="max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8 flex md:grid md:grid-cols-8 items-start overflow-x-auto md:overflow-visible no-scrollbar gap-0 relative z-10">
+            {COLLECTION.map((item, idx) => {
+              const isHovered = hoveredIdx === idx;
+              return (
                 <div
-                  data-hanger-swing
-                  style={{ transformOrigin: "50% 7.4%" }}
-                  className="relative w-full aspect-[900/1150] will-change-transform"
+                  key={item.id}
+                  className="shrink-0 w-[140px] md:w-full flex flex-col items-center"
                 >
-                  <Image
-                    src={item.frontImage}
-                    alt={`${item.title} ${item.colorway}`}
-                    fill
-                    sizes="(max-width: 768px) 155px, 12.5vw"
-                    className={`object-contain garment-shadow-soft transition-transform duration-300 ${
-                      isHovered ? "scale-[1.04]" : "scale-100"
-                    }`}
-                  />
+                  <button
+                    type="button"
+                    onMouseEnter={(e) => handleBrushPast(e, idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    onClick={() => onSelectGarment(item)}
+                    aria-label={`Open ${item.title} ${item.colorway}`}
+                    className="w-full cursor-pointer focus:outline-none"
+                  >
+                    <div
+                      ref={(el) => {
+                        swingRefs.current[idx] = el;
+                      }}
+                      style={{ transformOrigin: "50% 9.0435%" }}
+                      className="relative w-full aspect-[900/1150] will-change-transform"
+                    >
+                      <Image
+                        src={item.frontImage}
+                        alt={`${item.title} ${item.colorway}`}
+                        fill
+                        sizes="(max-width: 768px) 140px, 12.5vw"
+                        className={`object-contain garment-shadow-soft transition-transform duration-300 ${
+                          isHovered ? "scale-[1.03]" : "scale-100"
+                        }`}
+                      />
+                    </div>
+                  </button>
                 </div>
+              );
+            })}
+          </div>
+        </div>
 
-                {/* Subtle Micro Label on Hover */}
-                <span
-                  className={`mt-1 text-center transition-all duration-300 pointer-events-none ${
-                    isHovered
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 -translate-y-1"
-                  }`}
-                >
-                  <span className="block font-serif text-sm text-[#171614] leading-tight">
-                    {item.title}
-                  </span>
-                  <span className="block font-mono text-[9.5px] text-[#6e6a64] tabular-nums">
-                    ${item.price}
-                  </span>
+        {/* Hover Label Row Below Rail */}
+        <div className="hidden md:grid grid-cols-8 max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8 mt-2 min-h-[38px]">
+          {COLLECTION.map((item, idx) => {
+            const isHovered = hoveredIdx === idx;
+            return (
+              <div
+                key={item.id}
+                className={`text-center transition-all duration-300 pointer-events-none ${
+                  isHovered
+                    ? "opacity-100 translate-y-0"
+                    : "opacity-0 -translate-y-1"
+                }`}
+              >
+                <span className="block font-serif text-sm text-[#171614] leading-tight">
+                  {item.title}
                 </span>
-              </button>
+                <span className="block font-mono text-[9.5px] text-[#6e6a64] tabular-nums">
+                  ${item.price}
+                </span>
+              </div>
             );
           })}
         </div>
@@ -132,7 +174,7 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
       {/* Newsletter Sign-Up ("Hear when the rail changes.") */}
       <div
         id="newsletter"
-        className="mt-16 sm:mt-24 px-5 max-w-[540px] mx-auto text-center"
+        className="mt-14 sm:mt-20 px-5 max-w-[540px] mx-auto text-center"
       >
         <h2 className="font-serif text-[clamp(2.1rem,4.2vw,3.35rem)] leading-[1.02] tracking-[-0.02em] text-[#171614]">
           Hear when the <span className="italic text-[#5c5852]">rail changes.</span>

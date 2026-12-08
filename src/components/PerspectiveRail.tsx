@@ -10,10 +10,23 @@ interface PerspectiveRailProps {
   onSelectGarment: (garment: Garment) => void;
 }
 
+// Stage aspect ratio 760 / 580 = 1.310345
+// Rail angle = +6.8 deg -> slope = tan(6.8deg) = 0.11924 -> % slope = 0.11924 * 1.310345 = 0.15625
+const RAIL_START_X = 6; // % of stage width
+const RAIL_START_Y = 17.5; // % of stage height
+const RAIL_PCT_SLOPE = 0.15625;
+const GARMENT_WIDTH_PCT = 48; // % of stage width
+// Garment aspect 900/1150 -> height in stage % = 48 * (1150/900) * (760/580) = 80.3678%
+// Hook saddle inside garment PNG = 104 / 1150 = 9.0435% -> 80.3678 * 0.090435 = 7.268% of stage height
+const HOOK_TOP_OFFSET_PCT = 7.268;
+const ACTIVE_HOOK_X = 29; // % of stage width
+
 export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const prevIndexRef = useRef(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const infoRef = useRef<HTMLDivElement | null>(null);
+  const pendulumRefs = useRef<(HTMLDivElement | null)[]>([]);
   const touchStartX = useRef<number | null>(null);
   const wheelLockRef = useRef<number>(0);
 
@@ -32,18 +45,71 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
     setActiveIndex((prev) => (prev < COLLECTION.length - 1 ? prev + 1 : 0));
   }, []);
 
-  // Animate right-side editorial metadata subtly on garment change
+  // Animate right-side metadata + realistic pendulum swing inertia on garments when rail moves
   useEffect(() => {
-    if (!infoRef.current) return;
     const { gsap } = getGsap();
-    gsap.fromTo(
-      infoRef.current,
-      { opacity: 0, y: 10 },
-      { opacity: 1, y: 0, duration: 0.45, ease: "power3.out", clearProps: "transform" }
-    );
+
+    if (infoRef.current) {
+      gsap.fromTo(
+        infoRef.current,
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.45, ease: "power3.out", clearProps: "transform" }
+      );
+    }
+
+    const delta = activeIndex - prevIndexRef.current;
+    prevIndexRef.current = activeIndex;
+    if (delta === 0) return;
+
+    const dir = delta > 0 ? 1 : -1;
+    pendulumRefs.current.forEach((el, idx) => {
+      if (!el) return;
+      const offset = idx - activeIndex;
+      if (offset < -1 || offset > 5) return;
+      const amplitude = offset === 0 ? dir * 4.8 : dir * Math.max(1.6, 3.6 - offset * 0.45);
+      gsap.killTweensOf(el);
+      gsap.fromTo(
+        el,
+        { rotation: amplitude },
+        {
+          rotation: 0,
+          duration: 1.55,
+          ease: "elastic.out(1, 0.35)",
+          overwrite: "auto",
+        }
+      );
+    });
   }, [activeIndex]);
 
-  // Keyboard arrow navigation when hero is visible
+  // Subtle tactile hover nudge around the hook pivot on the front garment
+  const handleActiveNudge = (e: React.PointerEvent<HTMLButtonElement>, idx: number) => {
+    if (idx !== activeIndex) return;
+    const el = pendulumRefs.current[idx];
+    if (!el) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width - 0.5;
+    const { gsap } = getGsap();
+    gsap.to(el, {
+      rotation: relX * -3.5,
+      duration: 0.35,
+      ease: "power2.out",
+      overwrite: "auto",
+    });
+  };
+
+  const handleActiveLeave = (idx: number) => {
+    const el = pendulumRefs.current[idx];
+    if (!el) return;
+    const { gsap } = getGsap();
+    gsap.to(el, {
+      rotation: 0,
+      duration: 1.15,
+      ease: "elastic.out(1, 0.38)",
+      overwrite: "auto",
+    });
+  };
+
+  // Keyboard arrow navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") handleNext();
@@ -79,13 +145,12 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
         </span>
       </div>
 
-      {/* Main Split Stage: Angled Perspective Rack + Editorial Info */}
+      {/* Main Split Stage: Coordinate-Locked Angled Rail + Editorial Info */}
       <div className="flex-1 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 items-center gap-4 lg:gap-6 my-auto">
-        {/* Left/Center: Perspective Clothing Rack */}
+        {/* Left/Center: Coordinate-Locked Perspective Clothing Rack */}
         <div
           ref={stageRef}
           onWheel={(e) => {
-            // Horizontal trackpad/wheel gesture flips rail without trapping vertical page scroll
             if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 22) {
               e.preventDefault();
               const now = Date.now();
@@ -107,40 +172,46 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
             }
             touchStartX.current = null;
           }}
-          className="lg:col-span-7 relative h-[430px] sm:h-[520px] lg:h-[620px] w-full flex items-center justify-center"
+          className="lg:col-span-7 w-full flex items-center justify-center"
         >
-          {/* Sloped Steel Perspective Rail Line (slopes gently down-right from upper-left) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-[8%] sm:left-[12%] right-[14%] sm:right-[18%] top-[18%] sm:top-[16%] h-[2.5px] origin-left z-10"
-            style={{
-              transform: "rotate(7.2deg)",
-              background:
-                "linear-gradient(90deg, #171614 0%, #171614 78%, rgba(23,22,20,0.35) 95%, transparent 100%)",
-            }}
-          />
+          {/* Fixed-Aspect Stage guarantees 0px drift between steel rail and every hanger hook */}
+          <div className="relative w-full max-w-[760px] aspect-[760/580]">
+            {/* Brushed Steel Cylindrical Rail Bar */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-10 h-[3.5px] rounded-full origin-left"
+              style={{
+                left: `${RAIL_START_X}%`,
+                top: `${RAIL_START_Y}%`,
+                width: "82%",
+                transform: "translateY(-50%) rotate(6.8deg)",
+                background:
+                  "linear-gradient(90deg, #1b1917 0%, #2b2825 65%, rgba(27,25,23,0.45) 88%, transparent 100%)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 6px rgba(23,22,20,0.16)",
+              }}
+            />
 
-          {/* 8 Hanging Garments Positioned Along the Perspective Slope */}
-          <div className="relative w-full h-full">
+            {/* 8 Hanging Garments Locked to the Sloped Rail Equation */}
             {COLLECTION.map((item, i) => {
               const offset = i - activeIndex;
               const isPassed = offset < 0;
               const isActive = offset === 0;
               const visibleInStack = offset >= 0 && offset <= 6;
 
-              // Follow exact +7.2deg rail slope: tan(7.2deg) ≈ 0.126
-              // Active item sits at left 27% on desktop (36% on mobile); stacked items step right along rail
-              const xStep = offset * 52;
-              const yStep = offset * 6.5;
-              const scale = isPassed
-                ? 1.06
-                : Math.pow(0.845, Math.max(0, offset));
-              const tx = isPassed ? offset * 240 - 180 : xStep;
-              const ty = isPassed ? offset * 10 - 12 : yStep;
+              // Exact hook position on the rail
+              const hookX = isPassed
+                ? ACTIVE_HOOK_X + offset * 24 - 14
+                : ACTIVE_HOOK_X + offset * 7.2;
+              const hookY = RAIL_START_Y + (hookX - RAIL_START_X) * RAIL_PCT_SLOPE;
+
+              const leftPct = hookX - GARMENT_WIDTH_PCT / 2;
+              const topPct = hookY - HOOK_TOP_OFFSET_PCT;
+              const scale = isPassed ? 1.04 : Math.pow(0.845, Math.max(0, offset));
               const opacity = isPassed
                 ? 0
                 : visibleInStack
-                ? Math.max(0.28, 1 - offset * 0.08)
+                ? Math.max(0.32, 1 - offset * 0.075)
                 : 0;
 
               return (
@@ -154,30 +225,42 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
                       goTo(i);
                     }
                   }}
+                  onPointerMove={(e) => handleActiveNudge(e, i)}
+                  onPointerLeave={() => handleActiveLeave(i)}
                   aria-label={
                     isActive
                       ? `Inspect ${item.title} ${item.colorway}`
                       : `Bring ${item.title} ${item.colorway} to front`
                   }
                   style={{
+                    left: `${leftPct}%`,
+                    top: `${topPct}%`,
+                    width: `${GARMENT_WIDTH_PCT}%`,
                     zIndex: 30 - Math.abs(offset),
                     opacity,
-                    transform: `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`,
-                    transformOrigin: "50% 7.4%",
-                    pointerEvents: isActive || (offset > 0 && offset <= 5) ? "auto" : "none",
+                    transform: `scale(${scale})`,
+                    transformOrigin: "50% 9.0435%",
+                    pointerEvents:
+                      isActive || (offset > 0 && offset <= 5) ? "auto" : "none",
                   }}
-                  className={`absolute top-[11.5%] sm:top-[9.5%] left-[13%] sm:left-[18%] lg:left-[15%] w-[260px] sm:w-[320px] lg:w-[375px] aspect-[900/1150] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus:outline-none group ${
-                    isActive ? "hover:-translate-y-1" : "hover:brightness-95"
-                  }`}
+                  className="absolute aspect-[900/1150] transition-[left,top,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus:outline-none"
                 >
-                  <Image
-                    src={item.frontImage}
-                    alt={`${item.title} ${item.colorway}`}
-                    fill
-                    sizes="(max-width: 640px) 260px, (max-width: 1024px) 320px, 375px"
-                    preload={i < 3}
-                    className="object-contain garment-shadow"
-                  />
+                  <div
+                    ref={(el) => {
+                      pendulumRefs.current[i] = el;
+                    }}
+                    style={{ transformOrigin: "50% 9.0435%" }}
+                    className="relative w-full h-full will-change-transform"
+                  >
+                    <Image
+                      src={item.frontImage}
+                      alt={`${item.title} ${item.colorway}`}
+                      fill
+                      sizes="(max-width: 640px) 48vw, (max-width: 1024px) 38vw, 365px"
+                      preload={i < 3}
+                      className="object-contain garment-shadow pointer-events-none"
+                    />
+                  </div>
                 </button>
               );
             })}

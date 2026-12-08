@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { COLLECTION, type Garment, type GarmentSize } from "@/data/collection";
 import { useBag } from "@/context/BagContext";
 import { Header } from "@/components/Header";
+import { getGsap } from "@/lib/gsap";
 
 interface GarmentDetailViewProps {
   garment: Garment | null;
@@ -32,8 +33,20 @@ export function GarmentDetailView({
   });
   const [addState, setAddState] = useState<"idle" | "adding" | "added">("idle");
 
-  const dragStart = useRef<{ x: number; startRot: number } | null>(null);
+  const dragStart = useRef<{ x: number; startRot: number; lastX: number } | null>(null);
+  const swayRef = useRef<HTMLDivElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  // Subtle pendulum entrance swing when lifting a garment off the rail
+  useEffect(() => {
+    if (!garment || !swayRef.current) return;
+    const { gsap } = getGsap();
+    gsap.fromTo(
+      swayRef.current,
+      { rotation: -3.2 },
+      { rotation: 0, duration: 1.45, ease: "elastic.out(1, 0.35)" }
+    );
+  }, [garment]);
 
   // Escape closes detail view
   useEffect(() => {
@@ -58,29 +71,59 @@ export function GarmentDetailView({
   const handleToggleSide = (target: "front" | "back") => {
     setSide(target);
     setRotationY(target === "back" ? 180 : 0);
+    if (swayRef.current) {
+      const { gsap } = getGsap();
+      gsap.fromTo(
+        swayRef.current,
+        { rotation: target === "back" ? 3.5 : -3.5 },
+        { rotation: 0, duration: 1.3, ease: "elastic.out(1, 0.35)" }
+      );
+    }
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     setIsDragging(true);
-    dragStart.current = { x: e.clientX, startRot: rotationY };
+    dragStart.current = { x: e.clientX, startRot: rotationY, lastX: e.clientX };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragStart.current) return;
     const dx = e.clientX - dragStart.current.x;
+    const vx = e.clientX - dragStart.current.lastX;
+    dragStart.current.lastX = e.clientX;
+
     const nextRot = dragStart.current.startRot + dx * 0.7;
     setRotationY(nextRot);
-    // Normalize angle into [0, 360) to determine front vs back face
     const norm = ((nextRot % 360) + 360) % 360;
     setSide(norm > 90 && norm < 270 ? "back" : "front");
+
+    if (swayRef.current) {
+      const { gsap } = getGsap();
+      gsap.to(swayRef.current, {
+        rotation: Math.max(-5, Math.min(5, vx * -0.25)),
+        duration: 0.25,
+        ease: "power2.out",
+        overwrite: "auto",
+      });
+    }
   };
 
   const handlePointerUp = () => {
     if (!dragStart.current) return;
     dragStart.current = null;
     setIsDragging(false);
-    // Snap cleanly to nearest 0deg (front) or 180deg (back)
+
+    if (swayRef.current) {
+      const { gsap } = getGsap();
+      gsap.to(swayRef.current, {
+        rotation: 0,
+        duration: 1.3,
+        ease: "elastic.out(1, 0.36)",
+        overwrite: "auto",
+      });
+    }
+
     const norm = ((rotationY % 360) + 360) % 360;
     if (norm > 90 && norm < 270) {
       setSide("back");
@@ -103,7 +146,6 @@ export function GarmentDetailView({
 
   if (!garment) return null;
 
-  // Map 0..180 rotation smoothly without mirroring the back image text/buttons
   const visualAngle = side === "back" ? rotationY - 180 : rotationY;
 
   return (
@@ -137,17 +179,7 @@ export function GarmentDetailView({
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 pb-10 pt-2 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-h-[calc(100svh-120px)]">
         {/* Left: Lifted Single-Hanger Showcase + Front/Back Drag-to-Turn */}
         <div className="lg:col-span-7 relative flex flex-col items-center justify-center">
-          {/* Horizontal Steel Bar Holding This Piece */}
-          <div
-            aria-hidden="true"
-            className="w-full max-w-[560px] h-[2px] relative mb-[-38px] sm:mb-[-44px] z-10"
-            style={{
-              background:
-                "linear-gradient(90deg, #171614 0%, #171614 78%, rgba(23,22,20,0.2) 95%, transparent 100%)",
-            }}
-          />
-
-          {/* Interactive 3D Drag Stage */}
+          {/* Interactive 3D Drag + Pendulum Stage */}
           <div
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
@@ -155,26 +187,46 @@ export function GarmentDetailView({
             onPointerCancel={handlePointerUp}
             className="perspective-stage relative w-full max-w-[420px] sm:max-w-[460px] aspect-[900/1150] flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y select-none"
           >
+            {/* Brushed Steel Horizontal Rail Bar Locked to Exact Hook Saddle (9.0435%) */}
             <div
-              className={`relative w-full h-full preserve-3d ${
-                isDragging
-                  ? "transition-none"
-                  : "transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              }`}
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-[35%] right-[6%] h-[3.5px] -translate-y-1/2 z-0 rounded-full"
               style={{
-                transform: `rotateY(${visualAngle}deg)`,
-                transformOrigin: "50% 7.4%",
+                top: "9.0435%",
+                background:
+                  "linear-gradient(90deg, #1b1917 0%, #2b2825 72%, rgba(27,25,23,0.35) 90%, transparent 100%)",
+                boxShadow:
+                  "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 6px rgba(23,22,20,0.16)",
               }}
+            />
+
+            {/* Pendulum Wrapper Pivoting at Exact Hook-on-Rail Contact */}
+            <div
+              ref={swayRef}
+              style={{ transformOrigin: "50% 9.0435%" }}
+              className="relative w-full h-full z-10 will-change-transform"
             >
-              <Image
-                src={side === "front" ? garment.frontImage : garment.backImage}
-                alt={`${garment.title} ${garment.colorway} (${side} view)`}
-                fill
-                sizes="(max-width: 768px) 90vw, 460px"
-                preload
-                draggable={false}
-                className="object-contain garment-shadow pointer-events-none"
-              />
+              <div
+                className={`relative w-full h-full preserve-3d ${
+                  isDragging
+                    ? "transition-none"
+                    : "transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                }`}
+                style={{
+                  transform: `rotateY(${visualAngle}deg)`,
+                  transformOrigin: "50% 9.0435%",
+                }}
+              >
+                <Image
+                  src={side === "front" ? garment.frontImage : garment.backImage}
+                  alt={`${garment.title} ${garment.colorway} (${side} view)`}
+                  fill
+                  sizes="(max-width: 768px) 90vw, 460px"
+                  preload
+                  draggable={false}
+                  className="object-contain garment-shadow pointer-events-none"
+                />
+              </div>
             </div>
           </div>
 
