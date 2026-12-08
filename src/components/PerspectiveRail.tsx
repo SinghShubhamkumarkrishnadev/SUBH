@@ -23,11 +23,18 @@ const ACTIVE_HOOK_X = 29; // % of stage width
 
 export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const prevIndexRef = useRef(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const infoRef = useRef<HTMLDivElement | null>(null);
   const pendulumRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const touchStartX = useRef<number | null>(null);
+  const swipeState = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lockedAxis: "h" | "v" | null;
+  } | null>(null);
+  const didSwipeRef = useRef(false);
   const wheelLockRef = useRef<number>(0);
 
   const activeGarment = COLLECTION[activeIndex];
@@ -121,6 +128,46 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
 
   const progressPct = (activeIndex / (COLLECTION.length - 1)) * 100;
 
+  const beginSwipe = (clientX: number, clientY: number) => {
+    didSwipeRef.current = false;
+    swipeState.current = {
+      startX: clientX,
+      startY: clientY,
+      lastX: clientX,
+      lockedAxis: null,
+    };
+  };
+
+  const moveSwipe = (clientX: number, clientY: number) => {
+    const s = swipeState.current;
+    if (!s) return;
+    const dx = clientX - s.startX;
+    const dy = clientY - s.startY;
+    s.lastX = clientX;
+
+    if (!s.lockedAxis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+      s.lockedAxis = Math.abs(dx) >= Math.abs(dy) ? "h" : "v";
+    }
+    if (s.lockedAxis === "h") {
+      didSwipeRef.current = true;
+      // Subtle live tactile drag follow along the rail (clamped +/- 70px)
+      setDragOffsetPx(Math.max(-70, Math.min(70, dx * 0.45)));
+    }
+  };
+
+  const endSwipe = (clientX: number) => {
+    const s = swipeState.current;
+    swipeState.current = null;
+    setDragOffsetPx(0);
+    if (!s) return;
+    const dx = clientX - s.startX;
+    if (Math.abs(dx) > 32) {
+      didSwipeRef.current = true;
+      if (dx < 0) handleNext();
+      else handlePrev();
+    }
+  };
+
   return (
     <section
       id="rail"
@@ -160,19 +207,41 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
               else handlePrev();
             }
           }}
+          onTouchStart={(e) => {
+            if (e.touches.length === 1) {
+              beginSwipe(e.touches[0].clientX, e.touches[0].clientY);
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length === 1) {
+              moveSwipe(e.touches[0].clientX, e.touches[0].clientY);
+            }
+          }}
+          onTouchEnd={(e) => {
+            if (e.changedTouches.length > 0) {
+              endSwipe(e.changedTouches[0].clientX);
+            }
+          }}
+          onTouchCancel={() => {
+            swipeState.current = null;
+            setDragOffsetPx(0);
+          }}
           onPointerDown={(e) => {
-            touchStartX.current = e.clientX;
+            if (e.pointerType === "mouse") {
+              beginSwipe(e.clientX, e.clientY);
+            }
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === "mouse") {
+              moveSwipe(e.clientX, e.clientY);
+            }
           }}
           onPointerUp={(e) => {
-            if (touchStartX.current === null) return;
-            const dx = e.clientX - touchStartX.current;
-            if (Math.abs(dx) > 45) {
-              if (dx < 0) handleNext();
-              else handlePrev();
+            if (e.pointerType === "mouse") {
+              endSwipe(e.clientX);
             }
-            touchStartX.current = null;
           }}
-          className="lg:col-span-7 w-full flex items-center justify-center"
+          className="lg:col-span-7 w-full flex items-center justify-center touch-pan-y select-none cursor-grab active:cursor-grabbing"
         >
           {/* Fixed-Aspect Stage guarantees 0px drift between steel rail and every hanger hook */}
           <div className="relative w-full max-w-[760px] aspect-[760/580]">
@@ -219,6 +288,10 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (didSwipeRef.current) {
+                      didSwipeRef.current = false;
+                      return;
+                    }
                     if (isActive) {
                       onSelectGarment(item);
                     } else if (offset > 0) {
@@ -238,12 +311,18 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
                     width: `${GARMENT_WIDTH_PCT}%`,
                     zIndex: 30 - Math.abs(offset),
                     opacity,
-                    transform: `scale(${scale})`,
+                    transform: isActive
+                      ? `translate3d(${dragOffsetPx}px, ${dragOffsetPx * 0.119}px, 0) scale(${scale})`
+                      : `scale(${scale})`,
                     transformOrigin: "50% 9.0435%",
                     pointerEvents:
                       isActive || (offset > 0 && offset <= 5) ? "auto" : "none",
                   }}
-                  className="absolute aspect-[900/1150] transition-[left,top,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus:outline-none"
+                  className={`absolute aspect-[900/1150] ${
+                    dragOffsetPx !== 0 && isActive
+                      ? "transition-none"
+                      : "transition-[left,top,transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  } cursor-pointer focus:outline-none`}
                 >
                   <div
                     ref={(el) => {

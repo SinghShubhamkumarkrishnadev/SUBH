@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useBag } from "@/context/BagContext";
+import { SubhMark } from "@/components/SubhLogo";
 
 interface HeaderProps {
   onNavigate?: (sectionId: string) => void;
@@ -21,13 +22,14 @@ export function Header({ onNavigate }: HeaderProps) {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 h-14 px-5 sm:px-8 lg:px-10 flex items-center justify-between bg-[#ebe7e1]/80 backdrop-blur-md transition-colors duration-300">
-      {/* Brand Wordmark */}
+      {/* Brand Logo & Wordmark */}
       <a
         href="#rail"
         onClick={(e) => handleLink(e, "rail")}
-        className="text-[12px] sm:text-[13px] font-medium tracking-[0.28em] text-[#171614] uppercase select-none"
+        className="inline-flex items-center gap-2 text-[12px] sm:text-[13px] font-medium tracking-[0.28em] text-[#171614] uppercase select-none"
       >
-        SUBH
+        <SubhMark className="w-5 h-5 text-[#171614]" />
+        <span>SUBH</span>
       </a>
 
       {/* Desktop Center Navigation */}

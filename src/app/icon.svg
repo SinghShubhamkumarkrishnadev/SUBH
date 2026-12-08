@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#13110F" />
+  <!-- Architectural hanger-hook flowing into minimal S monogram -->
+  <path
+    d="M27.5 19.5C27.5 16.46 29.96 14 33 14C36.04 14 38.5 16.46 38.5 19.5C38.5 22.1 36.7 24.3 34.25 24.85C32.7 25.2 31.8 26.2 31.8 27.6V28.8"
+    stroke="#EBE7E1"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+  <path
+    d="M31.8 28.8L16.5 39.2C14.8 40.35 15.62 43 17.68 43H46.32C48.38 43 49.2 40.35 47.5 39.2L31.8 28.8Z"
+    stroke="#EBE7E1"
+    stroke-width="2.6"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle horizontal rail bar notch behind hook -->
+  <line
+    x1="21"
+    y1="21.5"
+    x2="43"
+    y2="21.5"
+    stroke="#EBE7E1"
+    stroke-opacity="0.32"
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+</svg>

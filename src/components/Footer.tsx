@@ -108,8 +108,8 @@ export function Footer({ onSelectGarment }: FooterProps) {
         <div className="mt-6 pt-5 border-t border-[#ebe7e1]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[10px] text-[#7c7770]">
           <p className="font-mono tracking-[0.06em]">© 2026 SUBH Studio</p>
           <p className="max-w-[520px]">
-            SUBH is a demo brand. Clothing, names and prices are placeholders for this
-            interactive rail showcase.
+            SUBH Studio — Small-batch architectural menswear. Cut once, tailored for
+            daily wear.
           </p>
           <button
             type="button"
