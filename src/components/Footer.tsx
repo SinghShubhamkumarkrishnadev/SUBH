@@ -36,14 +36,14 @@ export function Footer({ onSelectGarment }: FooterProps) {
                     {"filterCategory" in link && link.filterCategory ? (
                       <button
                         type="button"
-                        onClick={() => handleCategoryClick(link.filterCategory!)}
+                        onClick={() => handleCategoryClick(link.filterCategory)}
                         className="text-[#d9d4cd] hover:text-white transition-colors cursor-pointer"
                       >
                         {link.label}
                       </button>
                     ) : (
                       <a
-                        href={link.href}
+                        href={"href" in link ? link.href : "#"}
                         className="text-[#d9d4cd] hover:text-white transition-colors"
                       >
                         {link.label}
