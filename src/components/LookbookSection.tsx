@@ -96,12 +96,6 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
 
           {/* Center: Full-Body Model Wearing Active Layer */}
           <div className="md:col-span-5 relative h-[470px] sm:h-[560px] md:h-[78vh] flex items-center justify-center z-10">
-            {/* Soft Studio Floor Shadow Ellipse */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-[3%] left-1/2 -translate-x-1/2 w-[180px] sm:w-[220px] h-5 rounded-full bg-[#171614]/14 blur-md"
-            />
-
             {COLLECTION.map((item, i) => (
               <div
                 key={item.id}
@@ -117,7 +111,7 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
                   fill
                   sizes="(max-width: 768px) 85vw, 42vw"
                   preload={i === 0}
-                  className="object-contain object-bottom"
+                  className="object-contain object-bottom [mask-image:radial-gradient(ellipse_92%_96%_at_center,black_76%,transparent_100%)]"
                 />
               </div>
             ))}

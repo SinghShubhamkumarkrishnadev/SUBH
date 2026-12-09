@@ -44,7 +44,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Relaxed boxy cut",
     frontImage: "/images/garments/01-front.png",
     backImage: "/images/garments/01-back.png",
-    lookbookImage: "/images/lookbook/01.png",
+    lookbookImage: "/images/lookbook/01.jpg",
     studioTone: "#e7e2da",
   },
   {
@@ -66,7 +66,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Fits true to size",
     frontImage: "/images/garments/02-front.png",
     backImage: "/images/garments/02-back.png",
-    lookbookImage: "/images/lookbook/02.png",
+    lookbookImage: "/images/lookbook/02.jpg",
     studioTone: "#ebe7e1",
   },
   {
@@ -89,7 +89,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Fits true to size",
     frontImage: "/images/garments/03-front.png",
     backImage: "/images/garments/03-back.png",
-    lookbookImage: "/images/lookbook/03.png",
+    lookbookImage: "/images/lookbook/03.jpg",
     studioTone: "#d7d5d1",
   },
   {
@@ -111,7 +111,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Fits true to size",
     frontImage: "/images/garments/04-front.png",
     backImage: "/images/garments/04-back.png",
-    lookbookImage: "/images/lookbook/04.png",
+    lookbookImage: "/images/lookbook/04.jpg",
     studioTone: "#dfe0d9",
   },
   {
@@ -134,7 +134,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Size down for closer fit",
     frontImage: "/images/garments/05-front.png",
     backImage: "/images/garments/05-back.png",
-    lookbookImage: "/images/lookbook/05.png",
+    lookbookImage: "/images/lookbook/05.jpg",
     studioTone: "#dad8d4",
   },
   {
@@ -156,7 +156,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Fits true to size",
     frontImage: "/images/garments/06-front.png",
     backImage: "/images/garments/06-back.png",
-    lookbookImage: "/images/lookbook/06.png",
+    lookbookImage: "/images/lookbook/06.jpg",
     studioTone: "#dcdee1",
   },
   {
@@ -178,7 +178,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Fits true to size",
     frontImage: "/images/garments/07-front.png",
     backImage: "/images/garments/07-back.png",
-    lookbookImage: "/images/lookbook/07.png",
+    lookbookImage: "/images/lookbook/07.jpg",
     studioTone: "#e7dfd8",
   },
   {
@@ -200,7 +200,7 @@ export const COLLECTION: Garment[] = [
     sizeNote: "Fits true to size",
     frontImage: "/images/garments/08-front.png",
     backImage: "/images/garments/08-back.png",
-    lookbookImage: "/images/lookbook/08.png",
+    lookbookImage: "/images/lookbook/08.jpg",
     studioTone: "#dad8d5",
   },
 ];
