@@ -26,11 +26,15 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [showGuide, setShowGuide] = useState(true);
   const prevIndexRef = useRef(0);
+  const isFirstMountRef = useRef(true);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const railBarRef = useRef<HTMLDivElement | null>(null);
+  const rackGroupRef = useRef<HTMLDivElement | null>(null);
   const infoRef = useRef<HTMLDivElement | null>(null);
   const guideRef = useRef<HTMLDivElement | null>(null);
   const guideIconRef = useRef<HTMLSpanElement | null>(null);
   const pendulumRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const introTlRef = useRef<gsap.core.Timeline | null>(null);
   const swipeState = useRef<{
     startX: number;
     startY: number;
@@ -42,6 +46,9 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
   const wheelLockRef = useRef<number>(0);
 
   const dismissGuide = useCallback(() => {
+    if (introTlRef.current && introTlRef.current.progress() < 1) {
+      introTlRef.current.progress(1);
+    }
     if (guideDismissedRef.current) return;
     guideDismissedRef.current = true;
     const { gsap } = getGsap();
@@ -79,17 +86,96 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
     setActiveIndex((prev) => (prev < COLLECTION.length - 1 ? prev + 1 : 0));
   }, [dismissGuide]);
 
-  // First-load onboarding hint: gently nudges the front garment along the rail + animates swipe guide
+  // Exact 0s-2.3s opening choreography matching 80413.mp4:
+  // 1) Sloped rail draws left-to-right + right metadata fades in
+  // 2) Clothes 01 -> 08 drop & hook onto the rail strictly one-by-one in sequence
+  // 3) Full rack glides smoothly forward into hero prominence
+  // 4) Swipe onboarding cue gently nudges piece 01
   useEffect(() => {
     const { gsap } = getGsap();
+    const cloths = pendulumRefs.current.filter((el): el is HTMLDivElement => el !== null);
+
     const ctx = gsap.context(() => {
-      if (guideRef.current) {
-        gsap.fromTo(
-          guideRef.current,
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.55, delay: 0.35, ease: "power3.out" }
+      const tl = gsap.timeline();
+      introTlRef.current = tl;
+
+      if (railBarRef.current) {
+        gsap.set(railBarRef.current, { scaleX: 0, opacity: 0 });
+        tl.to(
+          railBarRef.current,
+          { scaleX: 1, opacity: 1, duration: 0.55, ease: "power2.out" },
+          0
         );
       }
+
+      if (infoRef.current) {
+        gsap.set(infoRef.current, { opacity: 0, y: 12 });
+        tl.to(
+          infoRef.current,
+          { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", clearProps: "transform" },
+          0.18
+        );
+      }
+
+      if (rackGroupRef.current) {
+        gsap.set(rackGroupRef.current, {
+          xPercent: 11,
+          yPercent: 1.6,
+          scale: 0.78,
+          transformOrigin: "72% 24%",
+        });
+      }
+
+      if (cloths.length > 0) {
+        gsap.set(cloths, { opacity: 0, y: -18, rotation: 3.4 });
+        cloths.forEach((el, idx) => {
+          const startAt = 0.52 + idx * 0.14;
+          tl.to(
+            el,
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.34,
+              ease: "power2.out",
+            },
+            startAt
+          ).to(
+            el,
+            {
+              rotation: 0,
+              duration: 0.85,
+              ease: "elastic.out(1, 0.44)",
+            },
+            startAt
+          );
+        });
+      }
+
+      if (rackGroupRef.current) {
+        tl.to(
+          rackGroupRef.current,
+          {
+            xPercent: 0,
+            yPercent: 0,
+            scale: 1,
+            duration: 0.65,
+            ease: "power3.out",
+            clearProps: "transform",
+          },
+          1.72
+        );
+      }
+
+      // First-load swipe onboarding cue appears right after all 8 pieces settle
+      if (guideRef.current) {
+        gsap.set(guideRef.current, { opacity: 0, y: 10 });
+        tl.to(
+          guideRef.current,
+          { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" },
+          2.35
+        );
+      }
+
       if (guideIconRef.current) {
         gsap.fromTo(
           guideIconRef.current,
@@ -106,47 +192,41 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
 
       const activeCloth = pendulumRefs.current[0];
       if (activeCloth) {
-        const tl = gsap.timeline({ delay: 0.55 });
-        tl.to(activeCloth, {
-          x: -26,
-          rotation: -3.2,
-          duration: 0.48,
-          ease: "power2.out",
-        })
-          .to(activeCloth, {
-            x: 0,
-            rotation: 0,
-            duration: 1.25,
-            ease: "elastic.out(1, 0.38)",
-          })
-          .to(activeCloth, {
-            x: -20,
-            rotation: -2.4,
-            duration: 0.42,
-            delay: 0.6,
+        tl.to(
+          activeCloth,
+          {
+            x: -24,
+            rotation: -3.0,
+            duration: 0.44,
             ease: "power2.out",
-          })
-          .to(activeCloth, {
-            x: 0,
-            rotation: 0,
-            duration: 1.2,
-            ease: "elastic.out(1, 0.4)",
-          });
+          },
+          2.55
+        ).to(activeCloth, {
+          x: 0,
+          rotation: 0,
+          duration: 1.2,
+          ease: "elastic.out(1, 0.38)",
+        });
       }
     });
 
     const autoTimer = window.setTimeout(() => {
       dismissGuide();
-    }, 5600);
+    }, 7600);
 
     return () => {
       window.clearTimeout(autoTimer);
+      introTlRef.current = null;
       ctx.revert();
     };
   }, [dismissGuide]);
 
   // Animate right-side metadata + realistic pendulum swing inertia on garments when rail moves
   useEffect(() => {
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      return;
+    }
     const { gsap } = getGsap();
 
     if (infoRef.current) {
@@ -341,6 +421,7 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
           <div className="relative w-full max-w-[760px] aspect-[760/580]">
             {/* Brushed Steel Cylindrical Rail Bar */}
             <div
+              ref={railBarRef}
               aria-hidden="true"
               className="pointer-events-none absolute z-10 h-[3.5px] rounded-full origin-left"
               style={{
@@ -356,6 +437,7 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
             />
 
             {/* 8 Hanging Garments Locked to the Sloped Rail Equation */}
+            <div ref={rackGroupRef} className="relative w-full h-full">
             {COLLECTION.map((item, i) => {
               const offset = i - activeIndex;
               const isPassed = offset < 0;
@@ -437,6 +519,7 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
                 </button>
               );
             })}
+            </div>
 
             {/* First-Load Swipe Onboarding Guide Pill */}
             {showGuide && (
