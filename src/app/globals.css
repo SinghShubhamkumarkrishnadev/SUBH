@@ -32,6 +32,7 @@ html {
   scroll-behavior: smooth;
   background-color: var(--wall-top);
   color: var(--ink);
+  overflow-x: clip;
 }
 
 body {
@@ -40,7 +41,7 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Studio ambient plaster wall + subtle floor vignette */

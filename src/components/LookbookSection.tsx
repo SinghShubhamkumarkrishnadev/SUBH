@@ -53,21 +53,21 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
       className="relative w-full h-[420vh] bg-[#ebe7e1]"
     >
       {/* Sticky full-viewport stage on BOTH mobile and desktop — scroll up & down changes layer */}
-      <div className="sticky top-0 h-[100svh] w-full overflow-hidden flex flex-col justify-between pt-14 pb-5 sm:pt-16 sm:pb-6 md:py-16 px-5 sm:px-8 lg:px-10">
-        <div className="max-w-[1440px] w-full mx-auto flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 md:items-center gap-2 md:gap-6 relative">
+      <div className="sticky top-0 h-[100svh] supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden flex flex-col justify-between pt-14 pb-4 sm:pt-16 sm:pb-5 md:py-14 px-5 sm:px-8 lg:px-10">
+        <div className="max-w-[1440px] w-full mx-auto flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 md:items-center gap-2 md:gap-4 relative">
           {/* Left Editorial Column */}
-          <div className="md:col-span-4 z-20 flex flex-col justify-between md:h-[74vh] shrink-0">
+          <div className="md:col-span-4 z-20 flex flex-col justify-between md:h-[76vh] shrink-0">
             <div>
-              <p className="font-mono text-[9.5px] tracking-[0.2em] uppercase text-[#8b867f] mb-1.5 md:mb-3">
+              <p className="font-mono text-[9.5px] tracking-[0.2em] uppercase text-[#8b867f] mb-1 md:mb-3">
                 Try it on
               </p>
-              <h2 className="font-serif text-[clamp(2rem,4.1vw,3.5rem)] leading-[0.95] tracking-[-0.02em] text-[#171614]">
+              <h2 className="font-serif text-[clamp(1.85rem,4.1vw,3.5rem)] leading-[0.95] tracking-[-0.02em] text-[#171614]">
                 <span className="block">One man,</span>
                 <span className="block italic text-[#5c5852]">eight pieces.</span>
               </h2>
-              <p className="text-[11.5px] md:text-[12px] leading-[1.55] text-[#5c5852] mt-2 md:mt-4 max-w-[285px]">
-                Scroll up or down, and the neighboring piece glides off the rail
-                onto him. Same trousers, same trainers; only the top layer changes.
+              <p className="text-[11px] md:text-[12px] leading-[1.5] text-[#5c5852] mt-1.5 md:mt-4 max-w-[285px]">
+                Scroll up or down, and the neighboring look glides onto him. Same
+                trousers, same trainers; only the top layer changes.
               </p>
             </div>
 
@@ -97,57 +97,65 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
             </div>
           </div>
 
-          {/* Center Stage: Full-Body Transparent Model + Semi-Transparent Lookbook Models on BOTH Ends */}
-          <div className="flex-1 min-h-0 w-full md:col-span-5 relative md:h-[78vh] flex items-center justify-center z-10">
-            {/* Left End Ghost Model (Previous outfit sliding in when scrolling UP) */}
+          {/* Visual Stage: Full-Bleed Edge-to-Edge on Mobile, 8 Columns on Desktop */}
+          <div className="flex-1 min-h-0 -mx-5 sm:-mx-8 md:mx-0 md:col-span-8 relative md:h-[78vh] flex items-center justify-center z-10 overflow-visible">
+            {/* Left End Ghost Model: anchored at far-left edge on mobile, cleanly left-flanked inside 8-col stage on desktop */}
             {prevPiece && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute left-[-8%] sm:left-0 md:left-[-16%] lg:left-[-14%] bottom-0 h-[78%] md:h-[82%] aspect-[3/4] z-0 transition-transform duration-150 ease-out"
-                style={{
-                  opacity: 0.22 + prevApproach * 0.24,
-                  transform: `translate3d(${prevApproach * 22}px, 0, 0) scale(${
-                    0.94 + prevApproach * 0.06
-                  })`,
-                }}
+                className="pointer-events-none select-none absolute left-0 bottom-0 h-[66%] sm:h-[70%] md:h-[74%] aspect-[3/4] -translate-x-[46%] md:translate-x-0 z-0"
               >
-                <Image
-                  src={prevPiece.lookbookImage}
-                  alt=""
-                  fill
-                  sizes="(max-width: 768px) 180px, 260px"
-                  className="object-contain object-bottom"
-                />
+                <div
+                  className="relative w-full h-full transition-transform duration-150 ease-out"
+                  style={{
+                    opacity: 0.24 + prevApproach * 0.26,
+                    transform: `translate3d(${prevApproach * 30}px, 0, 0) scale(${
+                      0.92 + prevApproach * 0.08
+                    })`,
+                  }}
+                >
+                  <Image
+                    src={prevPiece.lookbookImage}
+                    alt=""
+                    fill
+                    sizes="(max-width: 768px) 220px, 320px"
+                    className="object-contain object-bottom"
+                  />
+                </div>
               </div>
             )}
 
-            {/* Right End Ghost Model on Mobile (Next outfit sliding in when scrolling DOWN) */}
+            {/* Right End Ghost Model: anchored at far-right edge on mobile, cleanly right-flanked inside 8-col stage on desktop */}
             {nextPiece && (
               <div
                 aria-hidden="true"
-                className="md:hidden pointer-events-none select-none absolute right-[-8%] sm:right-0 bottom-0 h-[78%] aspect-[3/4] z-0 transition-transform duration-150 ease-out"
-                style={{
-                  opacity: 0.22 + nextApproach * 0.24,
-                  transform: `translate3d(${-nextApproach * 22}px, 0, 0) scale(${
-                    0.94 + nextApproach * 0.06
-                  })`,
-                }}
+                className="pointer-events-none select-none absolute right-0 bottom-0 h-[66%] sm:h-[70%] md:h-[74%] aspect-[3/4] translate-x-[46%] md:translate-x-0 z-0"
               >
-                <Image
-                  src={nextPiece.lookbookImage}
-                  alt=""
-                  fill
-                  sizes="180px"
-                  className="object-contain object-bottom"
-                />
+                <div
+                  className="relative w-full h-full transition-transform duration-150 ease-out"
+                  style={{
+                    opacity: 0.24 + nextApproach * 0.26,
+                    transform: `translate3d(${-nextApproach * 30}px, 0, 0) scale(${
+                      0.92 + nextApproach * 0.08
+                    })`,
+                  }}
+                >
+                  <Image
+                    src={nextPiece.lookbookImage}
+                    alt=""
+                    fill
+                    sizes="(max-width: 768px) 220px, 320px"
+                    className="object-contain object-bottom"
+                  />
+                </div>
               </div>
             )}
 
-            {/* Centered Transparent Model Man Wearing Active Layer */}
+            {/* Centered Hero Transparent Model Man */}
             {COLLECTION.map((item, i) => (
               <div
                 key={item.id}
-                className={`absolute inset-0 flex items-center justify-center transition-opacity duration-350 ease-out z-10 ${
+                className={`absolute inset-x-10 sm:inset-x-16 md:inset-x-24 inset-y-0 flex items-center justify-center transition-opacity duration-350 ease-out z-10 ${
                   i === activeIndex
                     ? "opacity-100 pointer-events-auto"
                     : "opacity-0 pointer-events-none"
@@ -157,45 +165,22 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
                   src={item.lookbookImage}
                   alt={`Model wearing ${item.title} ${item.colorway}`}
                   fill
-                  sizes="(max-width: 768px) 85vw, 42vw"
+                  sizes="(max-width: 768px) 75vw, 38vw"
                   preload={i === 0}
                   className="object-contain object-bottom drop-shadow-[0_14px_24px_rgba(23,22,20,0.10)]"
                 />
               </div>
             ))}
           </div>
-
-          {/* Right End Ghost Model on Desktop (Next outfit gliding toward center when scrolling DOWN) */}
-          <div className="hidden md:flex md:col-span-3 relative md:h-[78vh] items-end justify-center pointer-events-none select-none">
-            {nextPiece && (
-              <div
-                className="relative h-[82%] aspect-[3/4] transition-transform duration-150 ease-out"
-                style={{
-                  opacity: 0.22 + nextApproach * 0.24,
-                  transform: `translate3d(${(1 - nextApproach) * 28}px, 0, 0) scale(${
-                    0.94 + nextApproach * 0.06
-                  })`,
-                }}
-              >
-                <Image
-                  src={nextPiece.lookbookImage}
-                  alt=""
-                  fill
-                  sizes="280px"
-                  className="object-contain object-bottom"
-                />
-              </div>
-            )}
-          </div>
         </div>
 
-        {/* Mobile Bottom Active Piece Bar (Scroll-only — no Previous/Next buttons) */}
-        <div className="md:hidden pt-3 border-t border-[#171614]/10 flex items-end justify-between gap-3 shrink-0 z-20">
+        {/* Mobile Bottom Active Piece Bar (Scroll-only — always visible inside 100dvh/100svh) */}
+        <div className="md:hidden pt-2.5 pb-0.5 border-t border-[#171614]/10 flex items-end justify-between gap-3 shrink-0 z-20 bg-[#ebe7e1]">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#6e6a64] tabular-nums">
               {current.indexLabel}
             </p>
-            <p className="font-serif text-[1.6rem] leading-tight text-[#171614]">
+            <p className="font-serif text-[1.5rem] leading-tight text-[#171614]">
               {current.title}{" "}
               <span className="italic text-[#5c5852]">{current.colorway}</span>
             </p>
