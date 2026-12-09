@@ -97,48 +97,48 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
             </div>
           </div>
 
-          {/* Center Stage: Full-Body Transparent Model + Semi-Transparent Incoming Garments on BOTH Ends */}
+          {/* Center Stage: Full-Body Transparent Model + Semi-Transparent Lookbook Models on BOTH Ends */}
           <div className="flex-1 min-h-0 w-full md:col-span-5 relative md:h-[78vh] flex items-center justify-center z-10">
-            {/* Left End Ghost (Previous piece sliding in when scrolling UP) */}
+            {/* Left End Ghost Model (Previous outfit sliding in when scrolling UP) */}
             {prevPiece && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none select-none absolute left-[-6%] sm:left-0 md:left-[-14%] lg:left-[-12%] top-1/2 -translate-y-1/2 w-[40%] max-w-[155px] md:w-[210px] md:max-w-none aspect-[900/1150] z-0 transition-transform duration-150 ease-out"
+                className="pointer-events-none select-none absolute left-[-8%] sm:left-0 md:left-[-16%] lg:left-[-14%] bottom-0 h-[78%] md:h-[82%] aspect-[3/4] z-0 transition-transform duration-150 ease-out"
                 style={{
-                  opacity: 0.16 + prevApproach * 0.22,
+                  opacity: 0.22 + prevApproach * 0.24,
                   transform: `translate3d(${prevApproach * 22}px, 0, 0) scale(${
-                    0.92 + prevApproach * 0.1
+                    0.94 + prevApproach * 0.06
                   })`,
                 }}
               >
                 <Image
-                  src={prevPiece.frontImage}
+                  src={prevPiece.lookbookImage}
                   alt=""
                   fill
-                  sizes="(max-width: 768px) 155px, 210px"
-                  className="object-contain grayscale-[25%]"
+                  sizes="(max-width: 768px) 180px, 260px"
+                  className="object-contain object-bottom"
                 />
               </div>
             )}
 
-            {/* Right End Ghost on Mobile (Next piece sliding in when scrolling DOWN) */}
+            {/* Right End Ghost Model on Mobile (Next outfit sliding in when scrolling DOWN) */}
             {nextPiece && (
               <div
                 aria-hidden="true"
-                className="md:hidden pointer-events-none select-none absolute right-[-6%] sm:right-0 top-1/2 -translate-y-1/2 w-[40%] max-w-[155px] aspect-[900/1150] z-0 transition-transform duration-150 ease-out"
+                className="md:hidden pointer-events-none select-none absolute right-[-8%] sm:right-0 bottom-0 h-[78%] aspect-[3/4] z-0 transition-transform duration-150 ease-out"
                 style={{
-                  opacity: 0.16 + nextApproach * 0.22,
+                  opacity: 0.22 + nextApproach * 0.24,
                   transform: `translate3d(${-nextApproach * 22}px, 0, 0) scale(${
-                    0.92 + nextApproach * 0.1
+                    0.94 + nextApproach * 0.06
                   })`,
                 }}
               >
                 <Image
-                  src={nextPiece.frontImage}
+                  src={nextPiece.lookbookImage}
                   alt=""
                   fill
-                  sizes="155px"
-                  className="object-contain grayscale-[25%]"
+                  sizes="180px"
+                  className="object-contain object-bottom"
                 />
               </div>
             )}
@@ -165,24 +165,24 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
             ))}
           </div>
 
-          {/* Right End Ghost on Desktop (Next piece gliding toward model when scrolling DOWN) */}
-          <div className="hidden md:flex md:col-span-3 relative h-[55vh] items-center justify-center pointer-events-none select-none">
+          {/* Right End Ghost Model on Desktop (Next outfit gliding toward center when scrolling DOWN) */}
+          <div className="hidden md:flex md:col-span-3 relative md:h-[78vh] items-end justify-center pointer-events-none select-none">
             {nextPiece && (
               <div
-                className="relative w-[240px] lg:w-[280px] aspect-[900/1150] transition-transform duration-150 ease-out"
+                className="relative h-[82%] aspect-[3/4] transition-transform duration-150 ease-out"
                 style={{
-                  opacity: 0.16 + nextApproach * 0.22,
+                  opacity: 0.22 + nextApproach * 0.24,
                   transform: `translate3d(${(1 - nextApproach) * 28}px, 0, 0) scale(${
-                    0.92 + nextApproach * 0.1
+                    0.94 + nextApproach * 0.06
                   })`,
                 }}
               >
                 <Image
-                  src={nextPiece.frontImage}
+                  src={nextPiece.lookbookImage}
                   alt=""
                   fill
                   sizes="280px"
-                  className="object-contain grayscale-[25%]"
+                  className="object-contain object-bottom"
                 />
               </div>
             )}
