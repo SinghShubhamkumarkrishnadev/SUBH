@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowRight, Check } from "lucide-react";
 import { COLLECTION, type Garment } from "@/data/collection";
@@ -14,27 +14,104 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "error" | "subscribed">("idle");
+  const sectionRef = useRef<HTMLElement | null>(null);
   const lastX = useRef<number>(0);
+  const lastBrushedIdx = useRef<number | null>(null);
   const swingRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const ambientRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const impulseHanger = (index: number, angle: number) => {
+  const impulseHanger = useCallback((index: number, angle: number) => {
     const el = swingRefs.current[index];
     if (!el) return;
     const { gsap } = getGsap();
     gsap.killTweensOf(el);
     gsap.to(el, {
       rotation: angle,
-      duration: 0.24,
+      y: -1.5,
+      duration: 0.22,
       ease: "power2.out",
       onComplete: () => {
         gsap.to(el, {
           rotation: 0,
-          duration: 1.5,
-          ease: "elastic.out(1, 0.30)",
+          y: 0,
+          duration: 1.65,
+          ease: "elastic.out(1.15, 0.26)",
         });
       },
     });
-  };
+  }, []);
+
+  // Trigger a rack-wide hanger shake when entering the section + gentle idle sway
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const { gsap, ScrollTrigger } = getGsap();
+
+    const triggerRailShake = (direction: 1 | -1) => {
+      const order =
+        direction === 1
+          ? COLLECTION.map((_, idx) => idx)
+          : COLLECTION.map((_, idx) => idx).reverse();
+
+      order.forEach((idx, step) => {
+        const el = swingRefs.current[idx];
+        if (!el) return;
+        const peakAngle = direction * (6.2 + (idx % 3) * 1.1);
+        gsap.killTweensOf(el);
+        gsap
+          .timeline({ delay: step * 0.055 })
+          .to(el, {
+            rotation: peakAngle,
+            y: -2,
+            duration: 0.2,
+            ease: "power2.out",
+          })
+          .to(el, {
+            rotation: -peakAngle * 0.48,
+            y: 0.5,
+            duration: 0.22,
+            ease: "sine.inOut",
+          })
+          .to(el, {
+            rotation: 0,
+            y: 0,
+            duration: 1.55,
+            ease: "elastic.out(1.15, 0.26)",
+          });
+      });
+    };
+
+    const ctx = gsap.context(() => {
+      // Subtle ambient cloth motion while section is active
+      ambientRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const drift = idx % 2 === 0 ? 1.15 : -1.05;
+        gsap.fromTo(
+          el,
+          { rotation: -drift * 0.6 },
+          {
+            rotation: drift,
+            duration: 2.2 + (idx % 4) * 0.45,
+            delay: idx * 0.18,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut",
+          }
+        );
+      });
+
+      ScrollTrigger.create({
+        trigger: section,
+        start: "top 82%",
+        onEnter: () => triggerRailShake(1),
+        onEnterBack: () => triggerRailShake(-1),
+      });
+    }, sectionRef);
+
+    return () => {
+      ctx.revert();
+    };
+  }, []);
 
   const handleBrushPast = (
     e: React.MouseEvent<HTMLButtonElement>,
@@ -45,10 +122,39 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
     lastX.current = e.clientX;
     // Clamp velocity into natural physical swing (-8.5deg .. +8.5deg)
     const rawImpulse = dx === 0 ? 5.5 : dx * 0.55;
-    const swayAngle = Math.max(-8.5, Math.min(8.5, Math.abs(rawImpulse) < 2.2 ? (dx >= 0 ? 4.5 : -4.5) : rawImpulse));
+    const swayAngle = Math.max(
+      -8.5,
+      Math.min(
+        8.5,
+        Math.abs(rawImpulse) < 2.2 ? (dx >= 0 ? 4.5 : -4.5) : rawImpulse
+      )
+    );
 
     impulseHanger(idx, swayAngle);
     // Sympathetic ripple to neighboring hangers
+    if (idx > 0) impulseHanger(idx - 1, swayAngle * 0.42);
+    if (idx < COLLECTION.length - 1) impulseHanger(idx + 1, swayAngle * 0.42);
+  };
+
+  // Support finger-brushing across the stacked mobile rail
+  const handleTouchBrush = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const dx = lastX.current === 0 ? 4.5 : touch.clientX - lastX.current;
+    lastX.current = touch.clientX;
+
+    const target = document.elementFromPoint(touch.clientX, touch.clientY);
+    const btn = target?.closest<HTMLElement>("[data-rail-idx]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.railIdx);
+    if (Number.isNaN(idx) || idx === lastBrushedIdx.current) return;
+
+    lastBrushedIdx.current = idx;
+    const swayAngle = Math.max(
+      -8.5,
+      Math.min(8.5, dx >= 0 ? Math.max(5, dx * 0.6) : Math.min(-5, dx * 0.6))
+    );
+    impulseHanger(idx, swayAngle);
     if (idx > 0) impulseHanger(idx - 1, swayAngle * 0.4);
     if (idx < COLLECTION.length - 1) impulseHanger(idx + 1, swayAngle * 0.4);
   };
@@ -66,6 +172,7 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
 
   return (
     <section
+      ref={sectionRef}
       id="whole-rail"
       className="relative w-full bg-[#ebe7e1] pt-16 sm:pt-20 pb-24 sm:pb-32 overflow-hidden"
     >
@@ -83,39 +190,41 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
       <div className="relative w-full">
         {/* Rail + Garments Wrapper (no extra height below so 9.0435% aligns dead-center on every hook!) */}
         <div className="relative w-full">
-          {/* Continuous Straight Brushed Steel Bar aligned to exact 9.0435% hook saddle! */}
+          {/* Continuous Straight Brushed Steel Bar aligned to exact 9.0435% hook saddle on both mobile & desktop */}
           <div
             aria-hidden="true"
-            className="hidden md:block absolute left-0 right-0 h-[3px] -translate-y-1/2 z-0 pointer-events-none"
+            className="absolute left-0 right-0 h-[2.5px] md:h-[3px] -translate-y-1/2 z-0 pointer-events-none"
             style={{
               top: "9.0435%",
-              background: "linear-gradient(180deg, #4b4742 0%, #1c1a18 50%, #11100f 100%)",
+              background:
+                "linear-gradient(180deg, #4b4742 0%, #1c1a18 50%, #11100f 100%)",
               boxShadow: "0 2px 5px rgba(23,22,20,0.16)",
             }}
           />
 
-          {/* Mobile rail bar (matches 140px width -> 178.9px height -> 9.0435% = 16.2px) */}
+          {/* 8 Garments Row: tightly stacked overlapping rack on mobile, spacious 8-column rack on desktop */}
           <div
-            aria-hidden="true"
-            className="md:hidden absolute left-0 right-0 h-[2.5px] -translate-y-1/2 z-0 pointer-events-none"
-            style={{
-              top: "16.2px",
-              background: "linear-gradient(180deg, #4b4742 0%, #1c1a18 50%, #11100f 100%)",
-              boxShadow: "0 2px 4px rgba(23,22,20,0.16)",
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) lastX.current = t.clientX;
+              lastBrushedIdx.current = null;
             }}
-          />
-
-          {/* 8 Garments Row */}
-          <div className="max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8 flex md:grid md:grid-cols-8 items-start overflow-x-auto md:overflow-visible no-scrollbar gap-0 relative z-10">
+            onTouchMove={handleTouchBrush}
+            className="w-[94%] max-w-[400px] md:w-full md:max-w-[1520px] mx-auto px-0 md:px-6 lg:px-8 flex md:grid md:grid-cols-8 items-start relative z-10"
+          >
             {COLLECTION.map((item, idx) => {
               const isHovered = hoveredIdx === idx;
               return (
                 <div
                   key={item.id}
-                  className="shrink-0 w-[140px] md:w-full flex flex-col items-center"
+                  style={{ zIndex: idx + 1 }}
+                  className={`relative shrink-0 w-[34%] md:w-full ${
+                    idx > 0 ? "-ml-[24.57%] md:ml-0" : ""
+                  } flex flex-col items-center`}
                 >
                   <button
                     type="button"
+                    data-rail-idx={idx}
                     onMouseEnter={(e) => handleBrushPast(e, idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     onClick={() => onSelectGarment(item)}
@@ -124,20 +233,28 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
                   >
                     <div
                       ref={(el) => {
-                        swingRefs.current[idx] = el;
+                        ambientRefs.current[idx] = el;
                       }}
                       style={{ transformOrigin: "50% 9.0435%" }}
-                      className="relative w-full aspect-[900/1150] will-change-transform"
+                      className="relative w-full will-change-transform"
                     >
-                      <Image
-                        src={item.frontImage}
-                        alt={`${item.title} ${item.colorway}`}
-                        fill
-                        sizes="(max-width: 768px) 140px, 12.5vw"
-                        className={`object-contain garment-shadow-soft transition-transform duration-300 ${
-                          isHovered ? "scale-[1.03]" : "scale-100"
-                        }`}
-                      />
+                      <div
+                        ref={(el) => {
+                          swingRefs.current[idx] = el;
+                        }}
+                        style={{ transformOrigin: "50% 9.0435%" }}
+                        className="relative w-full aspect-[900/1150] will-change-transform"
+                      >
+                        <Image
+                          src={item.frontImage}
+                          alt={`${item.title} ${item.colorway}`}
+                          fill
+                          sizes="(max-width: 768px) 136px, 12.5vw"
+                          className={`object-contain garment-shadow-soft transition-transform duration-300 ${
+                            isHovered ? "scale-[1.03]" : "scale-100"
+                          }`}
+                        />
+                      </div>
                     </div>
                   </button>
                 </div>
