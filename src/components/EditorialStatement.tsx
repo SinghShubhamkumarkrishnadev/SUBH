@@ -7,6 +7,8 @@ import { getGsap } from "@/lib/gsap";
 export function EditorialStatement() {
   const maskId = useId();
   const sectionRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const bLetterRef = useRef<HTMLSpanElement | null>(null);
   const topCopyRef = useRef<HTMLParagraphElement | null>(null);
   const bottomCopyRef = useRef<HTMLParagraphElement | null>(null);
   const maskGroupRef = useRef<SVGGElement | null>(null);
@@ -16,81 +18,93 @@ export function EditorialStatement() {
 
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section) return;
-    const { gsap } = getGsap();
+    const stage = stageRef.current;
+    const maskGroup = maskGroupRef.current;
+    if (!section || !stage || !maskGroup) return;
 
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.4,
-        },
-      });
+    const { gsap, ScrollTrigger } = getGsap();
 
-      // Stage 1 (0.0 -> 0.25): "Cut once." and "Worn for years." gently part and fade
+    let anchorX = stage.clientWidth * 0.52;
+    let anchorY = stage.clientHeight * 0.5;
+
+    const measureAnchor = () => {
+      const stageRect = stage.getBoundingClientRect();
+      anchorY = stageRect.height * 0.5;
+      if (bLetterRef.current) {
+        const bRect = bLetterRef.current.getBoundingClientRect();
+        // Land dead-center on the solid vertical left stem of the letter "B"
+        anchorX = bRect.left - stageRect.left + bRect.width * 0.14;
+        anchorY = bRect.top - stageRect.top + bRect.height * 0.5;
+      } else {
+        anchorX = stageRect.width * 0.52;
+      }
+    };
+
+    measureAnchor();
+
+    const applyProgress = (p: number) => {
+      // Stage 1 (0.00 -> 0.28): "Cut once." and "Worn for years." drift apart and fade out
+      const textFadeP = Math.min(1, p / 0.28);
       if (topCopyRef.current) {
-        tl.to(
-          topCopyRef.current,
-          { y: -36, opacity: 0, duration: 0.28, ease: "power2.in" },
-          0
-        );
+        topCopyRef.current.style.opacity = String(1 - textFadeP);
+        topCopyRef.current.style.transform = `translate3d(0, ${-36 * textFadeP}px, 0)`;
       }
       if (bottomCopyRef.current) {
-        tl.to(
-          bottomCopyRef.current,
-          { y: 36, opacity: 0, duration: 0.28, ease: "power2.in" },
-          0
-        );
+        bottomCopyRef.current.style.opacity = String(1 - textFadeP);
+        bottomCopyRef.current.style.transform = `translate3d(0, ${36 * textFadeP}px, 0)`;
       }
 
-      // Stage 2 (0.04 -> 0.76): Zoom cleanly into the "SUBH" letter cutout revealing full-screen photo
-      if (maskGroupRef.current) {
-        tl.fromTo(
-          maskGroupRef.current,
-          { scale: 1 },
-          {
-            scale: 28,
-            duration: 0.72,
-            ease: "power2.in",
-          },
-          0.04
-        );
-      }
+      // Stage 2 (0.02 -> 0.74): Zoom exponentially into the solid vertical spine of "B" in SUBH
+      const zoomRaw = Math.max(0, Math.min(1, (p - 0.02) / 0.72));
+      const scale = Math.pow(38, zoomRaw); // 1x -> 38x smooth perceptual zoom
+      maskGroup.setAttribute(
+        "transform",
+        `translate(${anchorX.toFixed(2)}, ${anchorY.toFixed(2)}) scale(${scale.toFixed(4)}) translate(${(-anchorX).toFixed(2)}, ${(-anchorY).toFixed(2)})`
+      );
 
-      // Fade cream mask completely by end of zoom so ultra-wide screens are 100% clear
+      // Smoothly dissolve cream overlay between 0.40 -> 0.68 so B's bowls melt cleanly into fullscreen
       if (maskOverlayRef.current) {
-        tl.fromTo(
-          maskOverlayRef.current,
-          { opacity: 1 },
-          { opacity: 0, duration: 0.22, ease: "none" },
-          0.56
-        );
+        const rawFade = p <= 0.4 ? 0 : p >= 0.68 ? 1 : (p - 0.4) / 0.28;
+        const smoothFade = rawFade * rawFade * (3 - 2 * rawFade);
+        maskOverlayRef.current.style.opacity = String(1 - smoothFade);
       }
 
-      // Stage 3: Subtle depth settle on the hidden workshop photograph behind the letters
+      // Subtle settle on the full-screen background workshop image (1.12 -> 1.00)
       if (workshopImgRef.current) {
-        tl.fromTo(
-          workshopImgRef.current,
-          { scale: 1.12 },
-          { scale: 1, duration: 0.95, ease: "power1.out" },
-          0
-        );
+        const imgScale = 1.12 - 0.12 * Math.min(1, p / 0.9);
+        workshopImgRef.current.style.transform = `scale(${imgScale.toFixed(4)})`;
       }
 
-      // Fade in workshop caption once image is full-screen
+      // Reveal studio caption cleanly once image is full-screen (0.72 -> 0.88)
       if (captionRef.current) {
-        tl.fromTo(
-          captionRef.current,
-          { opacity: 0, y: 12 },
-          { opacity: 1, y: 0, duration: 0.2, ease: "power2.out" },
-          0.74
-        );
+        const capAlpha = p < 0.72 ? 0 : Math.min(1, (p - 0.72) / 0.16);
+        captionRef.current.style.opacity = String(capAlpha);
+        captionRef.current.style.transform = `translate3d(0, ${(1 - capAlpha) * 12}px, 0)`;
       }
+    };
+
+    applyProgress(0);
+
+    const ctx = gsap.context(() => {
+      ScrollTrigger.create({
+        trigger: section,
+        start: "top top",
+        end: "bottom bottom",
+        scrub: true,
+        onRefresh: () => {
+          measureAnchor();
+        },
+        onUpdate: (self) => {
+          applyProgress(self.progress);
+        },
+      });
     }, sectionRef);
 
-    return () => ctx.revert();
+    window.addEventListener("resize", measureAnchor);
+    return () => {
+      window.removeEventListener("resize", measureAnchor);
+      ctx.revert();
+    };
   }, []);
 
   return (
@@ -100,9 +114,15 @@ export function EditorialStatement() {
       className="relative w-full h-[250vh] bg-[#ebe7e1]"
     >
       {/* Sticky full-screen stage: starts as "Cut once. SUBH Worn for years.", zooms through SUBH to full photo */}
-      <div className="sticky top-0 h-[100svh] supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden flex items-center justify-center bg-[#ddd9d1]">
+      <div
+        ref={stageRef}
+        className="sticky top-0 h-[100svh] supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden flex items-center justify-center bg-[#ddd9d1]"
+      >
         {/* Layer 1 (Back): Full-Bleed Sunlit Porto Workshop Photo hidden behind the SUBH mask */}
-        <div ref={workshopImgRef} className="absolute inset-0 w-full h-full">
+        <div
+          ref={workshopImgRef}
+          className="absolute inset-0 w-full h-full will-change-transform"
+        >
           <Image
             src="/images/editorial/workshop.jpg"
             alt="SUBH Studio tailoring workshop in Porto with pattern table, shears, and corduroy chore jacket"
@@ -123,13 +143,7 @@ export function EditorialStatement() {
             <defs>
               <mask id={maskId}>
                 <rect x="0" y="0" width="100%" height="100%" fill="white" />
-                <g
-                  ref={maskGroupRef}
-                  style={{
-                    transformBox: "fill-box",
-                    transformOrigin: "54% 50%",
-                  }}
-                >
+                <g ref={maskGroupRef}>
                   <text
                     x="50%"
                     y="50%"
@@ -164,22 +178,24 @@ export function EditorialStatement() {
         <div className="relative z-20 inline-flex items-center justify-center px-5 text-center pointer-events-none select-none">
           <p
             ref={topCopyRef}
-            className="absolute bottom-full mb-3 sm:mb-4 whitespace-nowrap font-serif text-[clamp(2rem,3.6vw,3.1rem)] leading-tight text-[#171614]"
+            className="absolute bottom-full mb-3 sm:mb-4 whitespace-nowrap font-serif text-[clamp(2rem,3.6vw,3.1rem)] leading-tight text-[#171614] will-change-transform"
           >
             Cut once.
           </p>
 
-          {/* Invisible dead-centered sizing reference matching the SVG "SUBH" wordmark */}
+          {/* Invisible dead-centered sizing reference matching the SVG "SUBH" wordmark & exposing "B" rect */}
           <div
             aria-label="SUBH"
             className="font-sans font-bold uppercase tracking-[0.04em] leading-[0.86] text-[clamp(5.2rem,22vw,18.5rem)] opacity-0"
           >
-            SUBH
+            <span>SU</span>
+            <span ref={bLetterRef}>B</span>
+            <span>H</span>
           </div>
 
           <p
             ref={bottomCopyRef}
-            className="absolute top-full mt-4 sm:mt-5 whitespace-nowrap font-serif italic text-[clamp(1.75rem,3vw,2.6rem)] leading-tight text-[#5c5852]"
+            className="absolute top-full mt-4 sm:mt-5 whitespace-nowrap font-serif italic text-[clamp(1.75rem,3vw,2.6rem)] leading-tight text-[#5c5852] will-change-transform"
           >
             Worn for years.
           </p>
