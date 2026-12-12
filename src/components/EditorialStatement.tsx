@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef } from "react";
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import { getGsap } from "@/lib/gsap";
 
 export function EditorialStatement() {
@@ -16,20 +16,39 @@ export function EditorialStatement() {
   const workshopImgRef = useRef<HTMLDivElement | null>(null);
   const captionRef = useRef<HTMLDivElement | null>(null);
 
+  const commonImageProps = {
+    alt: "SUBH Studio tailoring workshop in Porto with pattern table, shears, and corduroy chore jacket",
+    sizes: "100vw",
+    unoptimized: true,
+  };
+
+  const { props: desktopImgProps } = getImageProps({
+    ...commonImageProps,
+    width: 1344,
+    height: 756,
+    src: "/images/editorial/workshop-desktop.jpg",
+  });
+
+  const { props: mobileImgProps } = getImageProps({
+    ...commonImageProps,
+    width: 756,
+    height: 1344,
+    src: "/images/editorial/workshop-mobile.jpg",
+  });
+
   useEffect(() => {
     const section = sectionRef.current;
     const stage = stageRef.current;
     const maskGroup = maskGroupRef.current;
     if (!section || !stage || !maskGroup) return;
 
-    const { gsap, ScrollTrigger } = getGsap();
+    const { gsap } = getGsap();
 
     let anchorX = stage.clientWidth * 0.52;
     let anchorY = stage.clientHeight * 0.5;
 
     const measureAnchor = () => {
       const stageRect = stage.getBoundingClientRect();
-      anchorY = stageRect.height * 0.5;
       if (bLetterRef.current) {
         const bRect = bLetterRef.current.getBoundingClientRect();
         // Land dead-center on the solid vertical left stem of the letter "B"
@@ -37,65 +56,75 @@ export function EditorialStatement() {
         anchorY = bRect.top - stageRect.top + bRect.height * 0.5;
       } else {
         anchorX = stageRect.width * 0.52;
+        anchorY = stageRect.height * 0.5;
       }
     };
 
     measureAnchor();
 
     const applyProgress = (p: number) => {
-      // Stage 1 (0.00 -> 0.28): "Cut once." and "Worn for years." drift apart and fade out
-      const textFadeP = Math.min(1, p / 0.28);
+      // Stage 1 (0.00 -> 0.28): "Cut once." and "Worn for years." gently part and fade
+      const textFadeRaw = Math.min(1, p / 0.28);
+      const textFadeEase = textFadeRaw * textFadeRaw * (3 - 2 * textFadeRaw);
       if (topCopyRef.current) {
-        topCopyRef.current.style.opacity = String(1 - textFadeP);
-        topCopyRef.current.style.transform = `translate3d(0, ${-36 * textFadeP}px, 0)`;
+        topCopyRef.current.style.opacity = String(1 - textFadeEase);
+        topCopyRef.current.style.transform = `translate3d(0, ${(-38 * textFadeEase).toFixed(2)}px, 0)`;
       }
       if (bottomCopyRef.current) {
-        bottomCopyRef.current.style.opacity = String(1 - textFadeP);
-        bottomCopyRef.current.style.transform = `translate3d(0, ${36 * textFadeP}px, 0)`;
+        bottomCopyRef.current.style.opacity = String(1 - textFadeEase);
+        bottomCopyRef.current.style.transform = `translate3d(0, ${(38 * textFadeEase).toFixed(2)}px, 0)`;
       }
 
-      // Stage 2 (0.02 -> 0.74): Zoom exponentially into the solid vertical spine of "B" in SUBH
+      // Stage 2 (0.02 -> 0.74): Smooth exponential zoom into the vertical spine of "B" in SUBH
       const zoomRaw = Math.max(0, Math.min(1, (p - 0.02) / 0.72));
-      const scale = Math.pow(38, zoomRaw); // 1x -> 38x smooth perceptual zoom
+      const easedZoom = zoomRaw * zoomRaw * (3 - 2 * zoomRaw);
+      const scale = Math.pow(40, easedZoom);
       maskGroup.setAttribute(
         "transform",
         `translate(${anchorX.toFixed(2)}, ${anchorY.toFixed(2)}) scale(${scale.toFixed(4)}) translate(${(-anchorX).toFixed(2)}, ${(-anchorY).toFixed(2)})`
       );
 
-      // Smoothly dissolve cream overlay between 0.40 -> 0.68 so B's bowls melt cleanly into fullscreen
+      // Quintic dissolve (0.32 -> 0.58) melts B's inner counters seamlessly into fullscreen
       if (maskOverlayRef.current) {
-        const rawFade = p <= 0.4 ? 0 : p >= 0.68 ? 1 : (p - 0.4) / 0.28;
-        const smoothFade = rawFade * rawFade * (3 - 2 * rawFade);
-        maskOverlayRef.current.style.opacity = String(1 - smoothFade);
+        const t = p <= 0.32 ? 0 : p >= 0.58 ? 1 : (p - 0.32) / 0.26;
+        const quintic = t * t * t * (t * (t * 6 - 15) + 10);
+        maskOverlayRef.current.style.opacity = String(1 - quintic);
       }
 
-      // Subtle settle on the full-screen background workshop image (1.12 -> 1.00)
+      // Gentle backdrop depth settle (1.10 -> 1.00)
       if (workshopImgRef.current) {
-        const imgScale = 1.12 - 0.12 * Math.min(1, p / 0.9);
+        const imgT = Math.min(1, p / 0.92);
+        const imgScale = 1.1 - 0.1 * (imgT * (2 - imgT));
         workshopImgRef.current.style.transform = `scale(${imgScale.toFixed(4)})`;
       }
 
-      // Reveal studio caption cleanly once image is full-screen (0.72 -> 0.88)
+      // Fade in studio caption cleanly once image reaches full screen (0.72 -> 0.88)
       if (captionRef.current) {
         const capAlpha = p < 0.72 ? 0 : Math.min(1, (p - 0.72) / 0.16);
         captionRef.current.style.opacity = String(capAlpha);
-        captionRef.current.style.transform = `translate3d(0, ${(1 - capAlpha) * 12}px, 0)`;
+        captionRef.current.style.transform = `translate3d(0, ${((1 - capAlpha) * 12).toFixed(2)}px, 0)`;
       }
     };
 
     applyProgress(0);
 
+    const scrollProxy = { p: 0 };
     const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: true,
-        onRefresh: () => {
-          measureAnchor();
+      gsap.to(scrollProxy, {
+        p: 1,
+        ease: "none",
+        scrollTrigger: {
+          trigger: section,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 0.65,
+          onRefresh: () => {
+            measureAnchor();
+            applyProgress(scrollProxy.p);
+          },
         },
-        onUpdate: (self) => {
-          applyProgress(self.progress);
+        onUpdate: () => {
+          applyProgress(scrollProxy.p);
         },
       });
     }, sectionRef);
@@ -118,26 +147,36 @@ export function EditorialStatement() {
         ref={stageRef}
         className="sticky top-0 h-[100svh] supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden flex items-center justify-center bg-[#ddd9d1]"
       >
-        {/* Layer 1 (Back): Full-Bleed Sunlit Porto Workshop Photo hidden behind the SUBH mask */}
+        {/* Layer 1 (Back): Responsive Art-Directed Porto Workshop Photo (16:9 Desktop / 9:16 Mobile) */}
         <div
           ref={workshopImgRef}
           className="absolute inset-0 w-full h-full will-change-transform"
         >
-          <Image
-            src="/images/editorial/workshop.jpg"
-            alt="SUBH Studio tailoring workshop in Porto with pattern table, shears, and corduroy chore jacket"
-            fill
-            sizes="100vw"
-            preload
-            className="object-cover object-center"
-          />
+          <picture className="block w-full h-full">
+            <source
+              media="(min-width: 768px)"
+              srcSet={desktopImgProps.srcSet ?? desktopImgProps.src}
+            />
+            <source
+              media="(max-width: 767px)"
+              srcSet={mobileImgProps.srcSet ?? mobileImgProps.src}
+            />
+            <img
+              {...mobileImgProps}
+              alt={commonImageProps.alt}
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
+              className="w-full h-full object-cover object-center"
+            />
+          </picture>
         </div>
 
         {/* Layer 2 (Middle): Cream #ebe7e1 Overlay with expanding SVG vector knockout of "SUBH" */}
         <div
           ref={maskOverlayRef}
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
+          className="absolute inset-0 w-full h-full pointer-events-none z-10 will-change-opacity"
         >
           <svg className="w-full h-full block">
             <defs>

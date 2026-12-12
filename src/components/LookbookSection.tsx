@@ -1,64 +1,241 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { COLLECTION, type Garment } from "@/data/collection";
+import { getGsap } from "@/lib/gsap";
 
 interface LookbookSectionProps {
   onSelectGarment: (garment: Garment) => void;
 }
 
+const TOTAL = COLLECTION.length;
+
+function wrapIndex(step: number): number {
+  return ((step % TOTAL) + TOTAL) % TOTAL;
+}
+
+/** Shortest signed modular distance in steps [-TOTAL/2, +TOTAL/2] for seamless infinite wrapping. */
+function signedStepDelta(itemIndex: number, pos: number): number {
+  let d = wrapIndex(itemIndex - pos);
+  if (d > TOTAL / 2) d -= TOTAL;
+  return d;
+}
+
 export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // Continuous unbounded slide position enables seamless infinite forward/backward wrapping
+  const slidePosRef = useRef(0);
+  const targetStepRef = useRef(0);
+  const activeIdxRef = useRef(0);
+  const stageMetricsRef = useRef({ width: 800, isMobile: false });
+  const tweenRef = useRef<{ kill: () => void } | null>(null);
 
   const gestureRef = useRef<{
     active: boolean;
     pointerType: "touch" | "mouse" | null;
     startX: number;
     startY: number;
+    startPos: number;
+    lastX: number;
+    lastTime: number;
+    velocityX: number;
     lockedAxis: "x" | "y" | null;
+    wasMidFlight: boolean;
   }>({
     active: false,
     pointerType: null,
     startX: 0,
     startY: 0,
+    startPos: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocityX: 0,
     lockedAxis: null,
+    wasMidFlight: false,
   });
 
-  const applyResistantDrag = (rawDx: number) => {
-    const atStartEdge = activeIndex === 0 && rawDx > 0;
-    const atEndEdge = activeIndex === COLLECTION.length - 1 && rawDx < 0;
-    const clamped =
-      atStartEdge || atEndEdge ? rawDx * 0.22 : Math.max(-220, Math.min(220, rawDx));
-    setDragX(clamped);
+  const renderDepthStage = useCallback((pos: number) => {
+    const { width, isMobile } = stageMetricsRef.current;
+    // Matches original flanking spacing cleanly on desktop (~32% stage) & mobile (~41% stage)
+    const sideOffsetPx = width * (isMobile ? 0.41 : 0.32);
+
+    for (let i = 0; i < TOTAL; i++) {
+      const card = cardRefs.current[i];
+      if (!card) continue;
+
+      const d = signedStepDelta(i, pos);
+      const absD = Math.abs(d);
+
+      const xPx = d * sideOffsetPx;
+      const sideScale = isMobile ? 0.72 : 0.75;
+      const scale =
+        absD <= 1
+          ? 1 - (1 - sideScale) * absD
+          : Math.max(0.64, sideScale - (absD - 1) * 0.1);
+
+      // Smooth depth opacity: hero = 1.0, immediate neighbors (+-1) = 0.28, cleanly hidden at back
+      let opacity = 0;
+      if (absD <= 1) {
+        opacity = 1 - 0.72 * Math.pow(absD, 0.88);
+      } else if (absD < 1.55) {
+        opacity = 0.28 * (1 - (absD - 1) / 0.55);
+      }
+
+      const zIndex = Math.round(30 - Math.min(28, absD * 14));
+
+      card.style.transform = `translate3d(${xPx.toFixed(2)}px, 0, 0) scale(${scale.toFixed(4)})`;
+      card.style.opacity = opacity.toFixed(3);
+      card.style.zIndex = String(zIndex);
+    }
+
+    const nearest = wrapIndex(Math.round(pos));
+    if (nearest !== activeIdxRef.current) {
+      activeIdxRef.current = nearest;
+      setActiveIndex(nearest);
+    }
+  }, []);
+
+  const animateToStep = useCallback(
+    (nextStep: number, duration = 0.54) => {
+      const { gsap } = getGsap();
+
+      tweenRef.current?.kill();
+      targetStepRef.current = nextStep;
+
+      const proxy = { pos: slidePosRef.current };
+      tweenRef.current = gsap.to(proxy, {
+        pos: nextStep,
+        duration,
+        ease: "power3.out",
+        onUpdate: () => {
+          slidePosRef.current = proxy.pos;
+          renderDepthStage(proxy.pos);
+        },
+        onComplete: () => {
+          slidePosRef.current = nextStep;
+          renderDepthStage(nextStep);
+          tweenRef.current = null;
+        },
+      });
+    },
+    [renderDepthStage]
+  );
+
+  // Measure consistent stage dimensions cleanly without triggering layout shifts
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const measure = () => {
+      stageMetricsRef.current = {
+        width: stage.clientWidth,
+        isMobile: window.innerWidth < 768,
+      };
+      renderDepthStage(slidePosRef.current);
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+
+    return () => {
+      ro.disconnect();
+      tweenRef.current?.kill();
+    };
+  }, [renderDepthStage]);
+
+  const beginGesture = (
+    clientX: number,
+    clientY: number,
+    pointerType: "touch" | "mouse"
+  ) => {
+    const wasMidFlight =
+      Math.abs(targetStepRef.current - slidePosRef.current) > 0.08;
+    tweenRef.current?.kill();
+    tweenRef.current = null;
+
+    const now = performance.now();
+    gestureRef.current = {
+      active: true,
+      pointerType,
+      startX: clientX,
+      startY: clientY,
+      startPos: slidePosRef.current,
+      lastX: clientX,
+      lastTime: now,
+      velocityX: 0,
+      lockedAxis: pointerType === "mouse" ? "x" : null,
+      wasMidFlight,
+    };
+
+    if (pointerType === "mouse") {
+      setIsDragging(true);
+    }
   };
 
-  const finishSwipe = (finalDx: number) => {
-    const SWIPE_THRESHOLD = 42;
-    if (finalDx <= -SWIPE_THRESHOLD && activeIndex < COLLECTION.length - 1) {
-      setActiveIndex((prev) => prev + 1);
-    } else if (finalDx >= SWIPE_THRESHOLD && activeIndex > 0) {
-      setActiveIndex((prev) => prev - 1);
+  const updateDrag = (clientX: number) => {
+    const g = gestureRef.current;
+    const now = performance.now();
+    const dt = Math.max(1, now - g.lastTime);
+    const instVx = (clientX - g.lastX) / dt;
+    g.velocityX = g.velocityX * 0.45 + instVx * 0.55;
+    g.lastX = clientX;
+    g.lastTime = now;
+
+    const { width, isMobile } = stageMetricsRef.current;
+    const dragDistancePerLook = Math.max(
+      155,
+      Math.min(260, width * (isMobile ? 0.45 : 0.34))
+    );
+    const dx = clientX - g.startX;
+
+    // Unbounded continuous drag allows seamless infinite transitions past 08 -> 01 and 01 -> 08
+    const rawPos = g.startPos - dx / dragDistancePerLook;
+    slidePosRef.current = rawPos;
+    renderDepthStage(rawPos);
+  };
+
+  const finishGesture = () => {
+    const g = gestureRef.current;
+    if (!g.active) return;
+
+    const dx = g.lastX - g.startX;
+    const vx = g.velocityX;
+    const livePos = slidePosRef.current;
+
+    const isFastFlick = Math.abs(vx) > 0.26;
+    const isClearSwipe = Math.abs(dx) > 36;
+
+    let nextStep: number;
+    if (isFastFlick || isClearSwipe) {
+      const dir = isFastFlick ? (vx < 0 ? 1 : -1) : dx < 0 ? 1 : -1;
+      const base = g.wasMidFlight
+        ? targetStepRef.current
+        : Math.round(g.startPos);
+      nextStep = base + dir;
+    } else {
+      nextStep = Math.round(livePos);
     }
+
     gestureRef.current.active = false;
     gestureRef.current.pointerType = null;
     gestureRef.current.lockedAxis = null;
     setIsDragging(false);
-    setDragX(0);
+
+    animateToStep(nextStep, isFastFlick ? 0.48 : 0.56);
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
     const t = e.touches[0];
     if (!t) return;
-    gestureRef.current = {
-      active: true,
-      pointerType: "touch",
-      startX: t.clientX,
-      startY: t.clientY,
-      lockedAxis: null,
-    };
+    beginGesture(t.clientX, t.clientY, "touch");
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLElement>) => {
@@ -67,59 +244,55 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
     const t = e.touches[0];
     if (!t) return;
 
-    const dx = t.clientX - g.startX;
-    const dy = t.clientY - g.startY;
-
     if (g.lockedAxis === null) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      const dx = t.clientX - g.startX;
+      const dy = t.clientY - g.startY;
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
       g.lockedAxis = Math.abs(dx) > Math.abs(dy) * 1.05 ? "x" : "y";
-      if (g.lockedAxis === "x") setIsDragging(true);
+      if (g.lockedAxis === "x") {
+        setIsDragging(true);
+      }
     }
 
     if (g.lockedAxis === "x") {
-      applyResistantDrag(dx);
+      updateDrag(t.clientX);
     }
   };
 
   const handleTouchEnd = () => {
     const g = gestureRef.current;
     if (!g.active || g.pointerType !== "touch") return;
-    finishSwipe(dragX);
+    if (g.lockedAxis === "x") {
+      finishGesture();
+    } else {
+      g.active = false;
+      g.pointerType = null;
+      g.lockedAxis = null;
+      if (Math.abs(targetStepRef.current - slidePosRef.current) > 0.01) {
+        animateToStep(targetStepRef.current, 0.45);
+      }
+    }
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button")) return;
-    gestureRef.current = {
-      active: true,
-      pointerType: "mouse",
-      startX: e.clientX,
-      startY: e.clientY,
-      lockedAxis: "x",
-    };
-    setIsDragging(true);
+    beginGesture(e.clientX, e.clientY, "mouse");
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const g = gestureRef.current;
     if (!g.active || g.pointerType !== "mouse") return;
-    applyResistantDrag(e.clientX - g.startX);
+    updateDrag(e.clientX);
   };
 
   const handleMouseUp = () => {
     const g = gestureRef.current;
     if (!g.active || g.pointerType !== "mouse") return;
-    finishSwipe(dragX);
+    finishGesture();
   };
 
   const current = COLLECTION[activeIndex];
-  const prevPiece = activeIndex > 0 ? COLLECTION[activeIndex - 1] : null;
-  const nextPiece =
-    activeIndex < COLLECTION.length - 1 ? COLLECTION[activeIndex + 1] : null;
-
-  const dragProgress = Math.max(-1, Math.min(1, dragX / 150));
-  const prevApproach = dragProgress > 0 ? dragProgress : 0;
-  const nextApproach = dragProgress < 0 ? -dragProgress : 0;
 
   return (
     <section
@@ -132,11 +305,13 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      className="relative w-full h-[100svh] supports-[height:100dvh]:h-[100dvh] md:h-auto md:min-h-[86vh] bg-[#ebe7e1] overflow-hidden touch-pan-y select-none cursor-grab active:cursor-grabbing flex flex-col justify-between pt-14 pb-4 sm:pt-16 sm:pb-5 md:py-16 px-5 sm:px-8 lg:px-10"
+      className={`relative w-full h-[100svh] supports-[height:100dvh]:h-[100dvh] md:h-[86vh] md:min-h-[680px] md:max-h-[900px] bg-[#ebe7e1] overflow-hidden touch-pan-y select-none flex flex-col justify-between pt-14 pb-4 sm:pt-16 sm:pb-5 md:py-16 px-5 sm:px-8 lg:px-10 ${
+        isDragging ? "cursor-grabbing" : "cursor-grab"
+      }`}
     >
       <div className="max-w-[1440px] w-full mx-auto flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 md:items-center gap-2 md:gap-4 relative">
-        {/* Left Editorial Column */}
-        <div className="md:col-span-4 z-20 flex flex-col justify-between md:h-[74vh] shrink-0 pointer-events-none">
+        {/* Left Editorial Column (Locked min-heights prevent text reflow or height jitter) */}
+        <div className="md:col-span-4 z-30 flex flex-col justify-between md:h-[74vh] shrink-0 pointer-events-none">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.2em] uppercase text-[#8b867f] mb-1 md:mb-3">
               Try it on
@@ -152,13 +327,13 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
           </div>
 
           {/* Bottom-Left Active Piece Readout (Desktop) */}
-          <div className="hidden md:block pointer-events-auto">
+          <div className="hidden md:block pointer-events-auto min-h-[126px]">
             <p className="font-mono text-[10px] tracking-[0.18em] text-[#6e6a64] tabular-nums mb-2">
               {current.indexLabel}
             </p>
             <h3 className="font-serif text-[2rem] leading-[0.98] text-[#171614]">
-              <span className="block">{current.title}</span>
-              <span className="block italic text-[#5c5852]">
+              <span className="block truncate">{current.title}</span>
+              <span className="block italic text-[#5c5852] truncate">
                 {current.colorway}
               </span>
             </h3>
@@ -177,112 +352,43 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
           </div>
         </div>
 
-        {/* Visual Stage: Full-Bleed Edge-to-Edge on Mobile, 8 Columns on Desktop */}
-        <div className="flex-1 min-h-0 -mx-5 sm:-mx-8 md:mx-0 md:col-span-8 relative md:h-[76vh] flex items-center justify-center z-10 overflow-visible pointer-events-none">
-          {/* Left End Ghost Model: enters from left edge when user swipes RIGHT */}
-          {prevPiece && (
+        {/* Visual Stage: Fixed Dimension Container with Smooth Continuous Depth Transitions */}
+        <div
+          ref={stageRef}
+          className="flex-1 min-h-0 -mx-5 sm:-mx-8 md:mx-0 md:col-span-8 relative md:h-[74vh] flex items-center justify-center z-10 overflow-visible pointer-events-none"
+        >
+          {COLLECTION.map((item, i) => (
             <div
-              aria-hidden="true"
-              className="absolute left-0 bottom-0 h-[66%] sm:h-[70%] md:h-[74%] aspect-[3/4] -translate-x-[46%] md:translate-x-0 z-0"
+              key={item.id}
+              ref={(el) => {
+                cardRefs.current[i] = el;
+              }}
+              className="absolute bottom-0 w-[62%] max-w-[260px] sm:max-w-[300px] md:w-[340px] md:max-w-none h-[94%] md:h-full will-change-transform origin-bottom"
             >
-              <div
-                className={`relative w-full h-full ${
-                  isDragging ? "" : "transition-all duration-300 ease-out"
-                }`}
-                style={{
-                  opacity: 0.24 + prevApproach * 0.48,
-                  transform: `translate3d(${prevApproach * 58}px, 0, 0) scale(${
-                    0.92 + prevApproach * 0.1
-                  })`,
-                }}
-              >
-                <Image
-                  src={prevPiece.lookbookImage}
-                  alt=""
-                  fill
-                  sizes="(max-width: 768px) 220px, 320px"
-                  className="object-contain object-bottom"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Right End Ghost Model: enters from right edge when user swipes LEFT */}
-          {nextPiece && (
-            <div
-              aria-hidden="true"
-              className="absolute right-0 bottom-0 h-[66%] sm:h-[70%] md:h-[74%] aspect-[3/4] translate-x-[46%] md:translate-x-0 z-0"
-            >
-              <div
-                className={`relative w-full h-full ${
-                  isDragging ? "" : "transition-all duration-300 ease-out"
-                }`}
-                style={{
-                  opacity: 0.24 + nextApproach * 0.48,
-                  transform: `translate3d(${-nextApproach * 58}px, 0, 0) scale(${
-                    0.92 + nextApproach * 0.1
-                  })`,
-                }}
-              >
-                <Image
-                  src={nextPiece.lookbookImage}
-                  alt=""
-                  fill
-                  sizes="(max-width: 768px) 220px, 320px"
-                  className="object-contain object-bottom"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Centered Hero Transparent Model Man */}
-          <div
-            className={`absolute inset-x-10 sm:inset-x-16 md:inset-x-24 inset-y-0 z-10 ${
-              isDragging ? "" : "transition-transform duration-300 ease-out"
-            }`}
-            style={{
-              transform: `translate3d(${dragX * 0.42}px, 0, 0) scale(${
-                1 - Math.abs(dragProgress) * 0.04
-              })`,
-            }}
-          >
-            {COLLECTION.map((item, i) => (
-              <div
-                key={item.id}
-                className={`absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out ${
-                  i === activeIndex
-                    ? "opacity-100"
-                    : "opacity-0"
-                }`}
-                style={{
-                  opacity:
-                    i === activeIndex
-                      ? 1 - Math.abs(dragProgress) * 0.35
-                      : 0,
-                }}
-              >
+              <div className="relative w-full h-full">
                 <Image
                   src={item.lookbookImage}
                   alt={`Model wearing ${item.title} ${item.colorway}`}
                   fill
-                  sizes="(max-width: 768px) 75vw, 38vw"
+                  sizes="(max-width: 768px) 68vw, 340px"
+                  loading="eager"
                   preload={i === 0}
                   draggable={false}
                   className="object-contain object-bottom drop-shadow-[0_14px_24px_rgba(23,22,20,0.10)]"
                 />
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Mobile Bottom Active Piece Bar (Swipe-only — no Previous/Next buttons) */}
-      <div className="md:hidden pt-2.5 pb-0.5 border-t border-[#171614]/10 flex items-end justify-between gap-3 shrink-0 z-20 bg-[#ebe7e1]">
-        <div>
+      {/* Mobile Bottom Active Piece Bar (Fixed height + single-line truncate stops layout shift completely) */}
+      <div className="md:hidden pt-2.5 pb-0.5 h-[68px] border-t border-[#171614]/10 flex items-end justify-between gap-3 shrink-0 z-20 bg-[#ebe7e1]">
+        <div className="min-w-0 flex-1">
           <p className="font-mono text-[9.5px] tracking-[0.16em] text-[#6e6a64] tabular-nums">
             {current.indexLabel} · SWIPE L / R
           </p>
-          <p className="font-serif text-[1.5rem] leading-tight text-[#171614]">
+          <p className="font-serif text-[clamp(1.28rem,5vw,1.5rem)] leading-tight text-[#171614] truncate">
             {current.title}{" "}
             <span className="italic text-[#5c5852]">{current.colorway}</span>
           </p>
