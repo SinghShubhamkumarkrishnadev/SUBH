@@ -21,7 +21,7 @@ export function Footer({ onSelectGarment }: FooterProps) {
   };
 
   return (
-    <footer className="relative w-full bg-[#13110f] text-[#ebe7e1] pt-14 sm:pt-16 pb-6 px-5 sm:px-8 lg:px-10 overflow-hidden">
+    <footer className="relative w-full bg-[#13110f] text-[#ebe7e1] pt-12 sm:pt-14 pb-6 px-5 sm:px-8 lg:px-10 overflow-hidden">
       <div className="max-w-[1440px] mx-auto">
         {/* 4-Column Directory */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-10 md:gap-8 text-[12px]">
@@ -92,7 +92,7 @@ export function Footer({ onSelectGarment }: FooterProps) {
         </div>
 
         {/* Giant Textile-Masked SUBH Wordmark */}
-        <div className="mt-14 sm:mt-20 select-none overflow-hidden">
+        <div className="mt-10 sm:mt-14 select-none overflow-hidden">
           <div
             aria-label="SUBH"
             className="font-sans font-bold uppercase tracking-[0.04em] leading-[0.82] text-center text-[clamp(5.2rem,24.5vw,22rem)] bg-cover bg-center bg-clip-text text-transparent"

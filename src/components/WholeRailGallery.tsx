@@ -174,7 +174,7 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
     <section
       ref={sectionRef}
       id="whole-rail"
-      className="relative w-full bg-[#ebe7e1] pt-16 sm:pt-20 pb-24 sm:pb-32 overflow-hidden"
+      className="relative w-full bg-[#ebe7e1] pt-16 sm:pt-20 pb-16 sm:pb-20 scroll-mt-14 overflow-hidden"
     >
       {/* Top Subheader */}
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-6">
@@ -291,18 +291,18 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
       {/* Newsletter Sign-Up ("Hear when the rail changes.") */}
       <div
         id="newsletter"
-        className="mt-14 sm:mt-20 px-5 max-w-[540px] mx-auto text-center"
+        className="mt-8 sm:mt-10 px-5 max-w-[660px] mx-auto text-center"
       >
-        <h2 className="font-serif text-[clamp(2.1rem,4.2vw,3.35rem)] leading-[1.02] tracking-[-0.02em] text-[#171614]">
+        <h2 className="font-serif text-[clamp(2.2rem,4.4vw,3.6rem)] leading-[1.02] tracking-[-0.02em] text-[#171614]">
           Hear when the <span className="italic text-[#5c5852]">rail changes.</span>
         </h2>
 
-        <p className="text-[12px] leading-[1.6] text-[#5c5852] mt-3 max-w-[390px] mx-auto">
+        <p className="text-[12.5px] sm:text-[13px] leading-[1.6] text-[#5c5852] mt-3 max-w-[470px] mx-auto">
           One letter a season. New pieces, the workshops behind them, nothing else.
         </p>
 
         {status === "subscribed" ? (
-          <div className="mt-7 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#171614] text-[#ebe7e1] text-xs">
+          <div className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#171614] text-[#ebe7e1] text-xs">
             <Check className="w-3.5 h-3.5" />
             <span>You&apos;re on the studio letter for Autumn 26.</span>
           </div>
@@ -310,7 +310,7 @@ export function WholeRailGallery({ onSelectGarment }: WholeRailGalleryProps) {
           <form
             onSubmit={handleNewsletter}
             noValidate
-            className="mt-7 flex items-center bg-[#f4f1ec] border border-[#171614]/10 rounded-full p-1 max-w-[400px] mx-auto shadow-[0_2px_12px_rgba(23,22,20,0.04)] focus-within:border-[#171614]/35 transition-colors"
+            className="mt-6 flex items-center bg-[#f4f1ec] border border-[#171614]/10 rounded-full p-1 max-w-[440px] mx-auto shadow-[0_2px_12px_rgba(23,22,20,0.04)] focus-within:border-[#171614]/35 transition-colors"
           >
             <input
               type="email"

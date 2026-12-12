@@ -415,10 +415,10 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
               endSwipe(e.clientX);
             }
           }}
-          className="lg:col-span-7 w-full flex items-center justify-center touch-pan-y select-none cursor-grab active:cursor-grabbing"
+          className="lg:col-span-7 lg:pl-10 xl:pl-12 w-full flex items-center justify-center touch-pan-y select-none cursor-grab active:cursor-grabbing"
         >
           {/* Fixed-Aspect Stage guarantees 0px drift between steel rail and every hanger hook */}
-          <div className="relative w-full max-w-[760px] aspect-[760/580]">
+          <div className="relative w-full max-w-[820px] xl:max-w-[880px] aspect-[760/580]">
             {/* Brushed Steel Cylindrical Rail Bar */}
             <div
               ref={railBarRef}
@@ -542,40 +542,40 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
         </div>
 
         {/* Right Column: Editorial Garment Metadata */}
-        <div className="lg:col-span-5 lg:pl-8 xl:pl-12 max-w-[440px] mx-auto lg:mx-0 w-full z-20">
+        <div className="lg:col-span-5 lg:pl-6 xl:pl-10 max-w-[470px] mx-auto lg:mx-0 w-full z-20">
           <div ref={infoRef}>
             <p className="font-mono text-[10px] tracking-[0.18em] text-[#6e6a64] tabular-nums mb-3">
               {activeGarment.indexLabel}
             </p>
 
-            <h1 className="font-serif text-[clamp(2.5rem,4.5vw,3.85rem)] leading-[0.94] tracking-[-0.02em] text-[#171614]">
+            <h1 className="font-serif text-[clamp(2.55rem,4.9vw,4.35rem)] leading-[0.93] tracking-[-0.02em] text-[#171614]">
               <span className="block">{activeGarment.title}</span>
               <span className="block italic text-[#5c5852]">
                 {activeGarment.colorway}
               </span>
             </h1>
 
-            <div className="w-6 h-px bg-[#171614]/25 my-5" />
+            <div className="w-8 h-px bg-[#171614]/25 my-5 sm:my-6" />
 
-            <p className="text-[12.5px] sm:text-[13px] leading-[1.6] text-[#4b4843] max-w-[340px]">
+            <p className="text-[13px] sm:text-[13.5px] leading-[1.62] text-[#4b4843] max-w-[385px]">
               {activeGarment.description}
             </p>
 
             {/* Spec Grid */}
-            <dl className="mt-6 space-y-2 text-[11px] max-w-[330px]">
-              <div className="grid grid-cols-[92px_1fr] items-baseline gap-3">
+            <dl className="mt-6 space-y-2.5 text-[11.5px] sm:text-[12px] max-w-[365px]">
+              <div className="grid grid-cols-[96px_1fr] items-baseline gap-3">
                 <dt className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#8b867f]">
                   Material
                 </dt>
                 <dd className="text-[#171614]">{activeGarment.material}</dd>
               </div>
-              <div className="grid grid-cols-[92px_1fr] items-baseline gap-3">
+              <div className="grid grid-cols-[96px_1fr] items-baseline gap-3">
                 <dt className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#8b867f]">
                   Fit
                 </dt>
                 <dd className="text-[#171614]">{activeGarment.fit}</dd>
               </div>
-              <div className="grid grid-cols-[92px_1fr] items-baseline gap-3">
+              <div className="grid grid-cols-[96px_1fr] items-baseline gap-3">
                 <dt className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#8b867f]">
                   Size
                 </dt>
@@ -586,17 +586,17 @@ export function PerspectiveRail({ onSelectGarment }: PerspectiveRailProps) {
             </dl>
 
             {/* Price & View Details Trigger */}
-            <div className="mt-6 flex items-center gap-6">
-              <span className="font-mono text-[13px] tabular-nums text-[#171614]">
+            <div className="mt-7 flex items-center gap-6">
+              <span className="font-mono text-[14px] tabular-nums text-[#171614]">
                 ${activeGarment.price}
               </span>
               <button
                 type="button"
                 onClick={() => onSelectGarment(activeGarment)}
-                className="inline-flex items-center gap-1 text-[11.5px] text-[#171614] pb-0.5 border-b border-[#171614]/45 hover:border-[#171614] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[12px] text-[#171614] pb-0.5 border-b border-[#171614]/45 hover:border-[#171614] transition-colors cursor-pointer"
               >
                 <span>View details</span>
-                <ArrowUpRight className="w-3 h-3" />
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

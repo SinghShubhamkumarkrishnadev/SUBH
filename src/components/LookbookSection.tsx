@@ -62,8 +62,8 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
 
   const renderDepthStage = useCallback((pos: number) => {
     const { width, isMobile } = stageMetricsRef.current;
-    // Matches original flanking spacing cleanly on desktop (~32% stage) & mobile (~41% stage)
-    const sideOffsetPx = width * (isMobile ? 0.41 : 0.32);
+    // Balanced flanking distance for taller desktop & mobile lookbook proportions
+    const sideOffsetPx = width * (isMobile ? 0.39 : 0.34);
 
     for (let i = 0; i < TOTAL; i++) {
       const card = cardRefs.current[i];
@@ -73,7 +73,7 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
       const absD = Math.abs(d);
 
       const xPx = d * sideOffsetPx;
-      const sideScale = isMobile ? 0.72 : 0.75;
+      const sideScale = isMobile ? 0.72 : 0.77;
       const scale =
         absD <= 1
           ? 1 - (1 - sideScale) * absD
@@ -305,46 +305,56 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
-      className={`relative w-full h-[100svh] supports-[height:100dvh]:h-[100dvh] md:h-[86vh] md:min-h-[680px] md:max-h-[900px] bg-[#ebe7e1] overflow-hidden touch-pan-y select-none flex flex-col justify-between pt-14 pb-4 sm:pt-16 sm:pb-5 md:py-16 px-5 sm:px-8 lg:px-10 ${
+      className={`relative w-full h-[100svh] supports-[height:100dvh]:h-[100dvh] md:h-[88vh] md:min-h-[700px] md:max-h-[920px] bg-[#ebe7e1] overflow-hidden touch-pan-y select-none flex flex-col justify-between pt-14 pb-4 sm:pt-16 sm:pb-5 md:py-12 px-5 sm:px-8 lg:px-10 ${
         isDragging ? "cursor-grabbing" : "cursor-grab"
       }`}
     >
       <div className="max-w-[1440px] w-full mx-auto flex-1 min-h-0 flex flex-col md:grid md:grid-cols-12 md:items-center gap-2 md:gap-4 relative">
-        {/* Left Editorial Column (Locked min-heights prevent text reflow or height jitter) */}
-        <div className="md:col-span-4 z-30 flex flex-col justify-between md:h-[74vh] shrink-0 pointer-events-none">
+        {/* Left Editorial Column (Locked vertical structure eliminates giant desktop void & prevents reflow) */}
+        <div className="md:col-span-4 z-30 flex flex-col justify-between md:h-[78vh] shrink-0 pointer-events-none">
           <div>
             <p className="font-mono text-[9.5px] tracking-[0.2em] uppercase text-[#8b867f] mb-1 md:mb-3">
               Try it on
             </p>
-            <h2 className="font-serif text-[clamp(1.85rem,4.1vw,3.5rem)] leading-[0.95] tracking-[-0.02em] text-[#171614]">
+            <h2 className="font-serif text-[clamp(1.85rem,4.3vw,3.85rem)] leading-[0.94] tracking-[-0.02em] text-[#171614]">
               <span className="block">One man,</span>
               <span className="block italic text-[#5c5852]">eight pieces.</span>
             </h2>
-            <p className="text-[11px] md:text-[12px] leading-[1.5] text-[#5c5852] mt-1.5 md:mt-4 max-w-[285px]">
+            <p className="text-[11.5px] md:text-[13px] leading-[1.55] text-[#5c5852] mt-1.5 md:mt-4 max-w-[310px]">
               Swipe left or right across him to change looks. Same trousers, same
               trainers; only the top layer changes.
             </p>
           </div>
 
+          {/* Desktop Middle Fabric & Silhouette Note (Bridges desktop vertical column evenly without height variance) */}
+          <div className="hidden md:block py-5 border-y border-[#171614]/10 max-w-[310px] h-[126px]">
+            <p className="font-mono text-[9.5px] tracking-[0.16em] uppercase text-[#8b867f] mb-1.5">
+              {current.fabricShort} · {current.madeIn}
+            </p>
+            <p className="text-[12px] leading-[1.58] text-[#4b4843] line-clamp-3">
+              {current.description}
+            </p>
+          </div>
+
           {/* Bottom-Left Active Piece Readout (Desktop) */}
-          <div className="hidden md:block pointer-events-auto min-h-[126px]">
+          <div className="hidden md:block pointer-events-auto min-h-[128px]">
             <p className="font-mono text-[10px] tracking-[0.18em] text-[#6e6a64] tabular-nums mb-2">
               {current.indexLabel}
             </p>
-            <h3 className="font-serif text-[2rem] leading-[0.98] text-[#171614]">
+            <h3 className="font-serif text-[2.25rem] leading-[0.98] text-[#171614]">
               <span className="block truncate">{current.title}</span>
               <span className="block italic text-[#5c5852] truncate">
                 {current.colorway}
               </span>
             </h3>
             <div className="mt-4 flex items-center gap-4">
-              <span className="font-mono text-[12px] tabular-nums text-[#171614]">
+              <span className="font-mono text-[13px] tabular-nums text-[#171614]">
                 ${current.price}
               </span>
               <button
                 type="button"
                 onClick={() => onSelectGarment(current)}
-                className="px-4 py-1.5 rounded-full bg-[#171614] hover:bg-[#2a2826] text-[#ebe7e1] text-[11px] font-medium transition-colors cursor-pointer"
+                className="px-4.5 py-1.5 rounded-full bg-[#171614] hover:bg-[#2a2826] text-[#ebe7e1] text-[11px] font-medium transition-colors cursor-pointer"
               >
                 View piece
               </button>
@@ -352,10 +362,10 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
           </div>
         </div>
 
-        {/* Visual Stage: Fixed Dimension Container with Smooth Continuous Depth Transitions */}
+        {/* Visual Stage: Full-height Balanced Models Across Mobile & Desktop */}
         <div
           ref={stageRef}
-          className="flex-1 min-h-0 -mx-5 sm:-mx-8 md:mx-0 md:col-span-8 relative md:h-[74vh] flex items-center justify-center z-10 overflow-visible pointer-events-none"
+          className="flex-1 min-h-0 -mx-5 sm:-mx-8 md:mx-0 md:col-span-8 relative md:h-[80vh] flex items-center justify-center z-10 overflow-visible pointer-events-none"
         >
           {COLLECTION.map((item, i) => (
             <div
@@ -363,14 +373,14 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
               ref={(el) => {
                 cardRefs.current[i] = el;
               }}
-              className="absolute bottom-0 w-[62%] max-w-[260px] sm:max-w-[300px] md:w-[340px] md:max-w-none h-[94%] md:h-full will-change-transform origin-bottom"
+              className="absolute bottom-1 md:bottom-0 h-[88%] sm:h-[90%] md:h-[96%] aspect-[3/4] max-w-[84vw] will-change-transform origin-bottom"
             >
               <div className="relative w-full h-full">
                 <Image
                   src={item.lookbookImage}
                   alt={`Model wearing ${item.title} ${item.colorway}`}
                   fill
-                  sizes="(max-width: 768px) 68vw, 340px"
+                  sizes="(max-width: 768px) 78vw, 520px"
                   loading="eager"
                   preload={i === 0}
                   draggable={false}
