@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { ShoppingCart } from "lucide-react";
 import { useBag } from "@/context/BagContext";
 import { SubhMark } from "@/components/SubhLogo";
 
@@ -58,28 +57,65 @@ export function Header({ onNavigate }: HeaderProps) {
         </a>
       </nav>
 
-      {/* Cart Action */}
+      {/* Integrated Cart Action */}
       <button
         type="button"
         data-bag-target="true"
         onClick={openBag}
         aria-label={`Open cart with ${totalCount} items`}
-        className="group flex items-center gap-1.5 text-[11px] font-normal tracking-[0.02em] text-[#171614] cursor-pointer"
+        className="group inline-flex items-center justify-center w-9 h-9 -mr-1.5 rounded-full hover:bg-[#171614]/[0.04] active:scale-95 transition-all cursor-pointer"
       >
-        <ShoppingCart
-          aria-hidden="true"
-          strokeWidth={1.6}
-          className="w-4 h-4 text-[#6e6a64] group-hover:text-[#171614] transition-colors"
-        />
         <span
           data-bag-badge="true"
-          className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-mono text-[10px] tabular-nums transition-all duration-300 ${
+          className={`relative inline-flex items-center justify-center w-[27px] h-[27px] transition-colors duration-300 ${
             totalCount > 0
-              ? "bg-[#171614] text-[#ebe7e1] border border-[#171614] scale-105"
-              : "bg-transparent text-[#171614] border border-[#171614]/25 group-hover:border-[#171614]"
+              ? "text-[#171614]"
+              : "text-[#5c5852] group-hover:text-[#171614]"
           }`}
         >
-          {totalCount}
+          <svg
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+            className="w-full h-full overflow-visible"
+          >
+            {/* Minimal Cart Outline with Spacious Basket */}
+            <path
+              d="M2.5 5H5.6L9.0 18.8H22.6L24.8 8.5H7.2"
+              stroke="currentColor"
+              strokeWidth="1.45"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle
+              cx="10.6"
+              cy="22.8"
+              r="1.45"
+              stroke="currentColor"
+              strokeWidth="1.45"
+            />
+            <circle
+              cx="21.0"
+              cy="22.8"
+              r="1.45"
+              stroke="currentColor"
+              strokeWidth="1.45"
+            />
+            {/* Dynamic Item Count Centered Inside Basket */}
+            <text
+              x="16.1"
+              y="14"
+              textAnchor="middle"
+              dominantBaseline="central"
+              stroke="none"
+              className="fill-current font-mono font-semibold tabular-nums select-none"
+              style={{
+                fontSize: totalCount > 99 ? "6.2px" : totalCount > 9 ? "7.4px" : "8.5px",
+              }}
+            >
+              {totalCount}
+            </text>
+          </svg>
         </span>
       </button>
     </header>
