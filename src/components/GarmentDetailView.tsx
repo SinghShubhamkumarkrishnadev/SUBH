@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, X } from "lucide-react";
 import { COLLECTION, type Garment, type GarmentSize } from "@/data/collection";
 import { useBag } from "@/context/BagContext";
 import { Header } from "@/components/Header";
@@ -342,15 +342,15 @@ export function GarmentDetailView({
         }}
       />
 
-      {/* Sub-bar: Back arrow button on left */}
-      <div className="pt-[60px] sm:pt-16 px-5 sm:px-8 lg:px-10 max-w-[1280px] mx-auto flex items-center justify-start">
+      {/* Sub-bar: Close icon button on right */}
+      <div className="pt-[60px] sm:pt-16 px-5 sm:px-8 lg:px-10 max-w-[1280px] mx-auto flex items-center justify-end">
         <button
           type="button"
           onClick={onClose}
           aria-label="Back to the rail"
-          className="group inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#ebe7e1]/75 hover:bg-[#171614] hover:text-[#ebe7e1] active:scale-95 border border-[#171614]/12 text-[#171614] transition-all cursor-pointer"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#ebe7e1]/75 hover:bg-[#171614] hover:text-[#ebe7e1] active:scale-95 border border-[#171614]/12 text-[#171614] transition-all cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
 
