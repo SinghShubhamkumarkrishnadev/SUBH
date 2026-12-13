@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown } from "lucide-react";
 import { COLLECTION, type Garment, type GarmentSize } from "@/data/collection";
 import { useBag } from "@/context/BagContext";
 import { Header } from "@/components/Header";
@@ -32,10 +32,74 @@ export function GarmentDetailView({
     return available.includes("M") ? "M" : available[0] ?? "M";
   });
   const [addState, setAddState] = useState<"idle" | "adding" | "added">("idle");
+  const [showMoreSpecs, setShowMoreSpecs] = useState(false);
+  const [expandedCopyId, setExpandedCopyId] = useState<string | null>(null);
+  const [copyOverflow, setCopyOverflow] = useState<{
+    id: string;
+    title: boolean;
+    desc: boolean;
+  }>({ id: "", title: false, desc: false });
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const flySourceRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const descRef = useRef<HTMLParagraphElement | null>(null);
   const dragStart = useRef<{ x: number; startRot: number; lastX: number } | null>(null);
   const swayRef = useRef<HTMLDivElement | null>(null);
+  const flyNodesRef = useRef<Set<HTMLElement>>(new Set());
+  const addTimersRef = useRef<number[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+
+  const isCopyExpanded = Boolean(garment && expandedCopyId === garment.id);
+
+  // Measure title/description overflow on mobile while collapsed so "See More" renders only when needed
+  useEffect(() => {
+    if (!garment || isCopyExpanded) return;
+    let rafId = 0;
+
+    const measure = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const titleEl = titleRef.current;
+        const descEl = descRef.current;
+        const titleOverflows = Boolean(
+          titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1
+        );
+        const descOverflows = Boolean(
+          descEl && descEl.scrollHeight > descEl.clientHeight + 1
+        );
+        setCopyOverflow((prev) =>
+          prev.id === garment.id &&
+          prev.title === titleOverflows &&
+          prev.desc === descOverflows
+            ? prev
+            : { id: garment.id, title: titleOverflows, desc: descOverflows }
+        );
+      });
+    };
+
+    measure();
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (observer && dialogRef.current) {
+      observer.observe(dialogRef.current);
+    }
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [garment, isCopyExpanded]);
+
+  // Cleanup any active flying garment nodes or timers on unmount
+  useEffect(() => {
+    const timers = addTimersRef.current;
+    const nodes = flyNodesRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      nodes.forEach((node) => node.remove());
+      nodes.clear();
+    };
+  }, []);
 
   // Subtle pendulum entrance swing when lifting a garment off the rail
   useEffect(() => {
@@ -134,14 +198,128 @@ export function GarmentDetailView({
     }
   };
 
+  const launchFlyToBag = useCallback(
+    (onArrive: () => void) => {
+      const srcEl = flySourceRef.current;
+      const bagBtn = dialogRef.current?.querySelector<HTMLElement>(
+        '[data-bag-target="true"]'
+      );
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!srcEl || !bagBtn || reducedMotion || !garment) {
+        onArrive();
+        return;
+      }
+
+      const srcRect = srcEl.getBoundingClientRect();
+      const dstBadge =
+        bagBtn.querySelector<HTMLElement>('[data-bag-badge="true"]') ?? bagBtn;
+      const dstRect = dstBadge.getBoundingClientRect();
+
+      const flyEl = document.createElement("div");
+      flyEl.setAttribute("aria-hidden", "true");
+      flyEl.style.position = "fixed";
+      flyEl.style.left = `${srcRect.left}px`;
+      flyEl.style.top = `${srcRect.top}px`;
+      flyEl.style.width = `${srcRect.width}px`;
+      flyEl.style.height = `${srcRect.height}px`;
+      flyEl.style.zIndex = "80";
+      flyEl.style.pointerEvents = "none";
+      flyEl.style.willChange = "transform, opacity";
+      flyEl.style.transformOrigin = "center center";
+
+      const img = document.createElement("img");
+      img.src = side === "front" ? garment.frontImage : garment.backImage;
+      img.alt = "";
+      img.style.width = "100%";
+      img.style.height = "100%";
+      img.style.objectFit = "contain";
+      img.style.filter = "drop-shadow(0 20px 28px rgba(23,22,20,0.2))";
+      flyEl.appendChild(img);
+
+      document.body.appendChild(flyEl);
+      flyNodesRef.current.add(flyEl);
+
+      const dx =
+        dstRect.left + dstRect.width / 2 - (srcRect.left + srcRect.width / 2);
+      const dy =
+        dstRect.top + dstRect.height / 2 - (srcRect.top + srcRect.height / 2);
+
+      const { gsap } = getGsap();
+
+      // Soft reactive hanger sway when a piece lifts off to bag
+      if (swayRef.current) {
+        gsap.fromTo(
+          swayRef.current,
+          { rotation: -2.4 },
+          { rotation: 0, duration: 1.1, ease: "elastic.out(1, 0.36)" }
+        );
+      }
+
+      gsap
+        .timeline({
+          onComplete: () => {
+            flyEl.remove();
+            flyNodesRef.current.delete(flyEl);
+          },
+        })
+        // Brief lift toward viewer
+        .to(flyEl, {
+          y: -14,
+          scale: 0.9,
+          rotation: -3,
+          duration: 0.12,
+          ease: "power2.out",
+        })
+        // Curved flight straight into top-right bag badge
+        .to(flyEl, {
+          x: dx,
+          y: dy,
+          scale: 0.08,
+          rotation: 8,
+          duration: 0.58,
+          ease: "power3.inOut",
+        })
+        .to(
+          flyEl,
+          {
+            opacity: 0,
+            duration: 0.14,
+            ease: "power1.in",
+          },
+          "-=0.14"
+        )
+        .call(() => {
+          onArrive();
+          gsap.fromTo(
+            dstBadge,
+            { scale: 1 },
+            {
+              scale: 1.35,
+              duration: 0.18,
+              ease: "power2.out",
+              yoyo: true,
+              repeat: 1,
+              clearProps: "transform",
+            }
+          );
+        }, undefined, "-=0.12");
+    },
+    [garment, side]
+  );
+
   const handleAddToBag = () => {
     if (!garment || addState === "adding") return;
     setAddState("adding");
-    setTimeout(() => {
+
+    launchFlyToBag(() => {
       addItem(garment, selectedSize);
       setAddState("added");
-      setTimeout(() => setAddState("idle"), 1300);
-    }, 360);
+      const resetId = window.setTimeout(() => setAddState("idle"), 1300);
+      addTimersRef.current.push(resetId);
+    });
   };
 
   if (!garment) return null;
@@ -150,9 +328,10 @@ export function GarmentDetailView({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-label={`${garment.title} ${garment.colorway} details`}
-      className="fixed inset-0 z-50 overflow-y-auto transition-colors duration-500"
+      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden transition-colors duration-500"
       style={{ backgroundColor: garment.studioTone }}
     >
       {/* Top Studio Header */}
@@ -163,34 +342,34 @@ export function GarmentDetailView({
         }}
       />
 
-      {/* Sub-bar: Back to the rail pill on right */}
-      <div className="pt-16 px-5 sm:px-8 lg:px-10 max-w-[1440px] mx-auto flex items-center justify-end">
+      {/* Sub-bar: Back arrow button on right */}
+      <div className="pt-[60px] sm:pt-16 px-5 sm:px-8 lg:px-10 max-w-[1280px] mx-auto flex items-center justify-end">
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#ebe7e1]/75 hover:bg-[#ebe7e1] border border-[#171614]/12 text-[11px] text-[#171614] transition-colors cursor-pointer"
+          aria-label="Back to the rail"
+          className="group inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#ebe7e1]/75 hover:bg-[#171614] hover:text-[#ebe7e1] active:scale-95 border border-[#171614]/12 text-[#171614] transition-all cursor-pointer"
         >
-          <span>Back to the rail</span>
-          <X className="w-3 h-3" />
+          <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
         </button>
       </div>
 
       {/* Main Content Split */}
-      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 pb-10 pt-2 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center min-h-[calc(100svh-120px)]">
+      <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 pb-6 sm:pb-8 pt-1 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-8 items-center lg:min-h-[calc(100svh-112px)]">
         {/* Left: Lifted Single-Hanger Showcase + Front/Back Drag-to-Turn */}
-        <div className="lg:col-span-7 relative flex flex-col items-center justify-center">
+        <div className="lg:col-span-6 relative flex flex-col items-center justify-center">
           {/* Interactive 3D Drag + Pendulum Stage */}
           <div
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="perspective-stage relative w-full max-w-[420px] sm:max-w-[460px] aspect-[900/1150] flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y select-none"
+            className="perspective-stage relative w-full max-w-[205px] sm:max-w-[320px] lg:max-w-[440px] aspect-[900/1150] flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y select-none"
           >
             {/* Brushed Steel Horizontal Rail Bar Locked to Exact Hook Saddle (9.0435%) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -left-[35%] right-[6%] h-[3.5px] -translate-y-1/2 z-0 rounded-full"
+              className="pointer-events-none absolute -left-[40vw] lg:-left-[35%] right-[4%] lg:right-[6%] h-[3.5px] -translate-y-1/2 z-0 rounded-full"
               style={{
                 top: "9.0435%",
                 background:
@@ -207,6 +386,7 @@ export function GarmentDetailView({
               className="relative w-full h-full z-10 will-change-transform"
             >
               <div
+                ref={flySourceRef}
                 className={`relative w-full h-full preserve-3d ${
                   isDragging
                     ? "transition-none"
@@ -231,13 +411,13 @@ export function GarmentDetailView({
           </div>
 
           {/* Bottom Controls: Prev/Next on left + Front/Back & Drag Hint */}
-          <div className="w-full flex flex-wrap items-center justify-between gap-4 mt-2">
-            <div className="flex items-center gap-2">
+          <div className="w-full max-w-[350px] lg:max-w-[460px] flex flex-wrap items-center justify-between gap-2 mt-1 lg:mt-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => stepGarment(-1)}
                 aria-label="Previous piece"
-                className="w-8 h-8 rounded-full border border-[#171614]/15 bg-[#ebe7e1]/60 hover:bg-[#171614] hover:text-[#ebe7e1] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#171614]/15 bg-[#ebe7e1]/60 hover:bg-[#171614] hover:text-[#ebe7e1] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
               </button>
@@ -245,18 +425,18 @@ export function GarmentDetailView({
                 type="button"
                 onClick={() => stepGarment(1)}
                 aria-label="Next piece"
-                className="w-8 h-8 rounded-full border border-[#171614]/15 bg-[#ebe7e1]/60 hover:bg-[#171614] hover:text-[#ebe7e1] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#171614]/15 bg-[#ebe7e1]/60 hover:bg-[#171614] hover:text-[#ebe7e1] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="flex items-center gap-3 mx-auto sm:mx-0">
+            <div className="flex items-center gap-2 sm:gap-3 ml-auto sm:mx-0">
               <div className="inline-flex items-center rounded-full bg-[#e6e2dc] p-0.5 border border-[#171614]/10">
                 <button
                   type="button"
                   onClick={() => handleToggleSide("front")}
-                  className={`px-3.5 py-1 rounded-full text-[11px] transition-colors cursor-pointer ${
+                  className={`px-3 sm:px-3.5 py-1 rounded-full text-[11px] transition-colors cursor-pointer ${
                     side === "front"
                       ? "bg-[#171614] text-[#ebe7e1]"
                       : "text-[#6e6a64] hover:text-[#171614]"
@@ -267,7 +447,7 @@ export function GarmentDetailView({
                 <button
                   type="button"
                   onClick={() => handleToggleSide("back")}
-                  className={`px-3.5 py-1 rounded-full text-[11px] transition-colors cursor-pointer ${
+                  className={`px-3 sm:px-3.5 py-1 rounded-full text-[11px] transition-colors cursor-pointer ${
                     side === "back"
                       ? "bg-[#171614] text-[#ebe7e1]"
                       : "text-[#6e6a64] hover:text-[#171614]"
@@ -276,39 +456,71 @@ export function GarmentDetailView({
                   Back
                 </button>
               </div>
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#6e6a64]">
+              <span className="font-mono text-[8.5px] sm:text-[9.5px] uppercase tracking-[0.1em] sm:tracking-[0.14em] text-[#6e6a64] whitespace-nowrap">
                 or drag to turn
               </span>
             </div>
 
-            <div className="hidden sm:block w-16" />
+            <div className="hidden lg:block w-12" />
           </div>
         </div>
 
-        {/* Right: Product Info, Sizes, Add to Bag, Specifications */}
-        <div className="lg:col-span-5 max-w-[440px] w-full mx-auto lg:mx-0">
-          <p className="font-mono text-[10px] tracking-[0.18em] uppercase text-[#6e6a64] tabular-nums mb-3">
+        {/* Right: Product Info, Sizes, Responsive Specs, Add to Bag */}
+        <div className="lg:col-span-6 max-w-[540px] w-full mx-auto lg:mx-0">
+          <p className="font-mono text-[11px] sm:text-[10.5px] tracking-[0.16em] sm:tracking-[0.18em] uppercase text-[#6e6a64] tabular-nums h-[18px] flex items-center truncate mb-1.5 sm:mb-2">
             {garment.indexLabel} — {garment.category}
           </p>
 
-          <h2 className="font-serif text-[clamp(2.5rem,4.5vw,3.75rem)] leading-[0.94] tracking-[-0.02em] text-[#171614]">
-            <span className="block">{garment.title}</span>
-            <span className="block italic text-[#5c5852]">{garment.colorway}</span>
-          </h2>
+          <div className="min-h-[30px] sm:min-h-[46px] flex items-baseline justify-between gap-x-3 sm:gap-x-4">
+            <h2
+              ref={titleRef}
+              className={`font-serif text-[clamp(1.68rem,4.3vw,2.75rem)] sm:text-[clamp(2rem,3vw,2.75rem)] leading-[1.06] tracking-[-0.02em] text-[#171614] min-w-0 ${
+                isCopyExpanded ? "whitespace-normal" : "truncate lg:overflow-visible lg:whitespace-normal"
+              }`}
+            >
+              <span>{garment.title}</span>{" "}
+              <span className="italic text-[#5c5852] whitespace-nowrap">{garment.colorway}</span>
+            </h2>
 
-          <p className="font-mono text-[14px] tabular-nums text-[#171614] mt-3">
-            ${garment.price}
-          </p>
+            <p className="font-mono text-[15px] tabular-nums text-[#171614] shrink-0">
+              ${garment.price}
+            </p>
+          </div>
 
-          <p className="text-[12.5px] sm:text-[13px] leading-[1.6] text-[#4b4843] mt-4">
-            {garment.description}
-          </p>
+          <div className="mt-2 sm:mt-3 min-h-[64px] lg:min-h-[46px]">
+            <p
+              ref={descRef}
+              className={`text-[14px] sm:text-[13.5px] leading-[1.52] sm:leading-[1.55] text-[#4b4843] ${
+                isCopyExpanded ? "" : "line-clamp-2 lg:line-clamp-none"
+              }`}
+            >
+              {garment.description}
+            </p>
+            <div className="h-[20px] mt-0.5 flex items-center lg:hidden">
+              {(isCopyExpanded ||
+                (copyOverflow.id === garment.id &&
+                  (copyOverflow.title || copyOverflow.desc))) && (
+                <button
+                  type="button"
+                  aria-expanded={isCopyExpanded}
+                  onClick={() =>
+                    setExpandedCopyId((prev) =>
+                      prev === garment.id ? null : garment.id
+                    )
+                  }
+                  className="font-mono text-[10.5px] tracking-[0.11em] uppercase text-[#171614]/80 hover:text-[#171614] underline underline-offset-4 cursor-pointer"
+                >
+                  {isCopyExpanded ? "See Less" : "See More"}
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Size Picker */}
-          <div className="mt-7">
-            <div className="flex items-center justify-between text-[11px] mb-2.5">
-              <span className="font-medium text-[#171614]">Size</span>
-              <span className="text-[#6e6a64]">{garment.sizeNote}</span>
+          <div className="mt-3 sm:mt-5">
+            <div className="flex items-center justify-between gap-2 text-[12.5px] sm:text-[11.5px] h-[18px] mb-1.5 sm:mb-2">
+              <span className="font-medium text-[#171614] shrink-0">Size</span>
+              <span className="text-[#6e6a64] truncate">{garment.sizeNote}</span>
             </div>
 
             <div className="grid grid-cols-5 gap-2">
@@ -321,7 +533,7 @@ export function GarmentDetailView({
                     type="button"
                     disabled={unavailable}
                     onClick={() => setSelectedSize(size)}
-                    className={`h-10 rounded-lg font-mono text-[11px] tracking-[0.06em] transition-all cursor-pointer ${
+                    className={`h-10 rounded-lg font-mono text-[12px] sm:text-[11.5px] tracking-[0.06em] transition-all cursor-pointer ${
                       unavailable
                         ? "bg-[#ebe7e1]/35 text-[#8b867f]/60 border border-[#171614]/8 line-through cursor-not-allowed"
                         : selected
@@ -336,48 +548,76 @@ export function GarmentDetailView({
             </div>
           </div>
 
+          {/* Responsive Specifications Above Add to Bag: expanded on desktop (lg+), collapsed on mobile */}
+          <div className="mt-3.5 sm:mt-5 border-y border-[#171614]/12 text-[13px] sm:text-[12px]">
+            <div className="py-2 sm:py-2.5 flex items-center justify-between gap-3">
+              <dl className="flex-1 min-w-0 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] items-baseline gap-2.5 sm:gap-3">
+                <dt className="text-[#6e6a64]">Fabric</dt>
+                <dd className="text-[#171614] truncate">{garment.fabricShort}</dd>
+              </dl>
+              <button
+                type="button"
+                aria-expanded={showMoreSpecs}
+                onClick={() => setShowMoreSpecs((prev) => !prev)}
+                className="lg:hidden inline-flex items-center gap-1 font-mono text-[11px] tracking-[0.11em] uppercase text-[#171614]/80 hover:text-[#171614] transition-colors cursor-pointer shrink-0"
+              >
+                <span>{showMoreSpecs ? "View Less" : "View More"}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-300 ${
+                    showMoreSpecs ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out lg:grid-rows-[1fr] lg:opacity-100 lg:pointer-events-auto ${
+                showMoreSpecs
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "grid-rows-[0fr] opacity-0 pointer-events-none"
+              }`}
+            >
+              <div className="overflow-hidden">
+                <dl className="divide-y divide-[#171614]/12">
+                  <div className="py-2 sm:py-2.5 border-t border-[#171614]/12 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] gap-2.5 sm:gap-3">
+                    <dt className="text-[#6e6a64]">Fit</dt>
+                    <dd className="text-[#171614]">{garment.fitDetail}</dd>
+                  </div>
+                  <div className="py-2 sm:py-2.5 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] gap-2.5 sm:gap-3">
+                    <dt className="text-[#6e6a64]">Made in</dt>
+                    <dd className="text-[#171614]">{garment.madeIn}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </div>
+
           {/* Primary Add to Bag Pill CTA */}
           <button
             type="button"
             onClick={handleAddToBag}
-            className="mt-4 w-full h-12 rounded-full bg-[#171614] hover:bg-[#2a2826] text-[#ebe7e1] px-6 flex items-center justify-between text-[12.5px] font-medium transition-colors cursor-pointer"
+            className="mt-3.5 sm:mt-4 w-full h-12 rounded-full bg-[#171614] hover:bg-[#2a2826] text-[#ebe7e1] px-6 flex items-center justify-between text-[14px] sm:text-[13px] font-medium transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-2">
               {addState === "adding" ? (
                 "Adding..."
               ) : addState === "added" ? (
                 <>
-                  <Check className="w-3.5 h-3.5" />
+                  <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   Added to bag
                 </>
               ) : (
                 "Add to bag"
               )}
             </span>
-            <span className="font-mono text-[12px] tabular-nums opacity-90">
+            <span className="font-mono text-[13.5px] sm:text-[12.5px] tabular-nums opacity-90">
               ${garment.price}
             </span>
           </button>
 
-          <p className="text-[10.5px] text-[#6e6a64] mt-3">
+          <p className="text-[12px] sm:text-[11px] text-[#6e6a64] mt-2 sm:mt-2.5">
             Free shipping over $250 · Returns in 30 days
           </p>
-
-          {/* Hairline Specs Table */}
-          <dl className="mt-7 border-t border-[#171614]/12 divide-y divide-[#171614]/12 text-[11.5px]">
-            <div className="py-3 grid grid-cols-[96px_1fr] gap-3">
-              <dt className="text-[#6e6a64]">Fabric</dt>
-              <dd className="text-[#171614]">{garment.fabricShort}</dd>
-            </div>
-            <div className="py-3 grid grid-cols-[96px_1fr] gap-3">
-              <dt className="text-[#6e6a64]">Fit</dt>
-              <dd className="text-[#171614]">{garment.fitDetail}</dd>
-            </div>
-            <div className="py-3 grid grid-cols-[96px_1fr] gap-3">
-              <dt className="text-[#6e6a64]">Made in</dt>
-              <dd className="text-[#171614]">{garment.madeIn}</dd>
-            </div>
-          </dl>
         </div>
       </div>
     </div>
