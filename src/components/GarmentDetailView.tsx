@@ -342,8 +342,8 @@ export function GarmentDetailView({
         }}
       />
 
-      {/* Sub-bar: Back arrow button on right */}
-      <div className="pt-[60px] sm:pt-16 px-5 sm:px-8 lg:px-10 max-w-[1280px] mx-auto flex items-center justify-end">
+      {/* Sub-bar: Back arrow button on left */}
+      <div className="pt-[60px] sm:pt-16 px-5 sm:px-8 lg:px-10 max-w-[1280px] mx-auto flex items-center justify-start">
         <button
           type="button"
           onClick={onClose}
