@@ -213,99 +213,146 @@ export function GarmentDetailView({
         return;
       }
 
-      const srcRect = srcEl.getBoundingClientRect();
-      const dstBadge =
-        bagBtn.querySelector<HTMLElement>('[data-bag-badge="true"]') ?? bagBtn;
-      const dstRect = dstBadge.getBoundingClientRect();
-
-      const flyEl = document.createElement("div");
-      flyEl.setAttribute("aria-hidden", "true");
-      flyEl.style.position = "fixed";
-      flyEl.style.left = `${srcRect.left}px`;
-      flyEl.style.top = `${srcRect.top}px`;
-      flyEl.style.width = `${srcRect.width}px`;
-      flyEl.style.height = `${srcRect.height}px`;
-      flyEl.style.zIndex = "80";
-      flyEl.style.pointerEvents = "none";
-      flyEl.style.willChange = "transform, opacity";
-      flyEl.style.transformOrigin = "center center";
+      const sourceImg = srcEl.querySelector<HTMLImageElement>("img");
+      const fallbackSrc =
+        side === "front" ? garment.frontImage : garment.backImage;
+      const resolvedSrc = sourceImg?.currentSrc || sourceImg?.src || fallbackSrc;
 
       const img = document.createElement("img");
-      img.src = side === "front" ? garment.frontImage : garment.backImage;
       img.alt = "";
+      img.decoding = "sync";
+      img.loading = "eager";
+      img.src = resolvedSrc;
+      img.style.display = "block";
       img.style.width = "100%";
       img.style.height = "100%";
       img.style.objectFit = "contain";
       img.style.filter = "drop-shadow(0 20px 28px rgba(23,22,20,0.2))";
-      flyEl.appendChild(img);
 
-      document.body.appendChild(flyEl);
-      flyNodesRef.current.add(flyEl);
+      const runFlight = () => {
+        if (!dialogRef.current) {
+          onArrive();
+          return;
+        }
 
-      const dx =
-        dstRect.left + dstRect.width / 2 - (srcRect.left + srcRect.width / 2);
-      const dy =
-        dstRect.top + dstRect.height / 2 - (srcRect.top + srcRect.height / 2);
+        const srcRect = srcEl.getBoundingClientRect();
+        const dstBadge =
+          bagBtn.querySelector<HTMLElement>('[data-bag-badge="true"]') ?? bagBtn;
+        const dstRect = dstBadge.getBoundingClientRect();
 
-      const { gsap } = getGsap();
+        const flyEl = document.createElement("div");
+        flyEl.setAttribute("aria-hidden", "true");
+        flyEl.style.position = "fixed";
+        flyEl.style.left = `${srcRect.left}px`;
+        flyEl.style.top = `${srcRect.top}px`;
+        flyEl.style.width = `${srcRect.width}px`;
+        flyEl.style.height = `${srcRect.height}px`;
+        flyEl.style.zIndex = "80";
+        flyEl.style.pointerEvents = "none";
+        flyEl.style.willChange = "transform, opacity";
+        flyEl.style.transformOrigin = "center center";
+        flyEl.appendChild(img);
 
-      // Soft reactive hanger sway when a piece lifts off to bag
-      if (swayRef.current) {
-        gsap.fromTo(
-          swayRef.current,
-          { rotation: -2.4 },
-          { rotation: 0, duration: 1.1, ease: "elastic.out(1, 0.36)" }
-        );
+        document.body.appendChild(flyEl);
+        flyNodesRef.current.add(flyEl);
+
+        const dx =
+          dstRect.left + dstRect.width / 2 - (srcRect.left + srcRect.width / 2);
+        const dy =
+          dstRect.top + dstRect.height / 2 - (srcRect.top + srcRect.height / 2);
+
+        const { gsap } = getGsap();
+
+        // Soft reactive hanger sway when a piece lifts off to bag
+        if (swayRef.current) {
+          gsap.fromTo(
+            swayRef.current,
+            { rotation: -2.4 },
+            { rotation: 0, duration: 1.1, ease: "elastic.out(1, 0.36)" }
+          );
+        }
+
+        gsap
+          .timeline({
+            onComplete: () => {
+              flyEl.remove();
+              flyNodesRef.current.delete(flyEl);
+            },
+          })
+          // Brief lift toward viewer
+          .to(flyEl, {
+            y: -14,
+            scale: 0.9,
+            rotation: -3,
+            duration: 0.12,
+            ease: "power2.out",
+          })
+          // Curved flight straight into top-right bag badge
+          .to(flyEl, {
+            x: dx,
+            y: dy,
+            scale: 0.08,
+            rotation: 8,
+            duration: 0.58,
+            ease: "power3.inOut",
+          })
+          .to(
+            flyEl,
+            {
+              opacity: 0,
+              duration: 0.14,
+              ease: "power1.in",
+            },
+            "-=0.14"
+          )
+          .call(
+            () => {
+              onArrive();
+              gsap.fromTo(
+                dstBadge,
+                { scale: 1 },
+                {
+                  scale: 1.35,
+                  duration: 0.18,
+                  ease: "power2.out",
+                  yoyo: true,
+                  repeat: 1,
+                  clearProps: "transform",
+                }
+              );
+            },
+            undefined,
+            "-=0.12"
+          );
+      };
+
+      // Start immediately when cached/ready; otherwise wait for decode (with safety timeout)
+      if (img.complete && img.naturalWidth > 0) {
+        runFlight();
+        return;
       }
 
-      gsap
-        .timeline({
-          onComplete: () => {
-            flyEl.remove();
-            flyNodesRef.current.delete(flyEl);
-          },
-        })
-        // Brief lift toward viewer
-        .to(flyEl, {
-          y: -14,
-          scale: 0.9,
-          rotation: -3,
-          duration: 0.12,
-          ease: "power2.out",
-        })
-        // Curved flight straight into top-right bag badge
-        .to(flyEl, {
-          x: dx,
-          y: dy,
-          scale: 0.08,
-          rotation: 8,
-          duration: 0.58,
-          ease: "power3.inOut",
-        })
-        .to(
-          flyEl,
-          {
-            opacity: 0,
-            duration: 0.14,
-            ease: "power1.in",
-          },
-          "-=0.14"
-        )
-        .call(() => {
-          onArrive();
-          gsap.fromTo(
-            dstBadge,
-            { scale: 1 },
-            {
-              scale: 1.35,
-              duration: 0.18,
-              ease: "power2.out",
-              yoyo: true,
-              repeat: 1,
-              clearProps: "transform",
-            }
-          );
-        }, undefined, "-=0.12");
+      let started = false;
+      const startOnce = () => {
+        if (started) return;
+        started = true;
+        runFlight();
+      };
+
+      const timeoutId = window.setTimeout(startOnce, 450);
+      addTimersRef.current.push(timeoutId);
+
+      const finishWait = () => {
+        window.clearTimeout(timeoutId);
+        startOnce();
+      };
+
+      if (typeof img.decode === "function") {
+        img.decode().then(finishWait, finishWait);
+      } else {
+        img.addEventListener("load", finishWait, { once: true });
+        img.addEventListener("error", finishWait, { once: true });
+      }
     },
     [garment, side]
   );
