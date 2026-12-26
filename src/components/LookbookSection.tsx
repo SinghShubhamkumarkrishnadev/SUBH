@@ -25,9 +25,19 @@ function signedStepDelta(itemIndex: number, pos: number): number {
 export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [autoRotateEnabled, setAutoRotateEnabled] = useState(true);
+  const [isInView, setIsInView] = useState(false);
 
+  const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const userStoppedAutoRef = useRef(false);
+
+  const stopAutoRotate = useCallback(() => {
+    if (userStoppedAutoRef.current) return;
+    userStoppedAutoRef.current = true;
+    setAutoRotateEnabled(false);
+  }, []);
 
   // Continuous unbounded slide position enables seamless infinite forward/backward wrapping
   const slidePosRef = useRef(0);
@@ -150,6 +160,39 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
     };
   }, [renderDepthStage]);
 
+  // Track when Lookbook section is visible so 2s auto-rotation runs only while in view
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === "undefined") return;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.35 }
+    );
+    io.observe(section);
+    return () => io.disconnect();
+  }, []);
+
+  // 2-second infinite auto-rotation loop; stops permanently as soon as user swipes/drags horizontally
+  useEffect(() => {
+    if (!autoRotateEnabled || !isInView || userStoppedAutoRef.current) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      if (userStoppedAutoRef.current || gestureRef.current.active) return;
+      animateToStep(targetStepRef.current + 1, 0.56);
+    }, 2000);
+
+    return () => window.clearInterval(id);
+  }, [autoRotateEnabled, isInView, animateToStep]);
+
   const beginGesture = (
     clientX: number,
     clientY: number,
@@ -194,6 +237,10 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
       Math.min(260, width * (isMobile ? 0.45 : 0.34))
     );
     const dx = clientX - g.startX;
+
+    if (Math.abs(dx) > 6) {
+      stopAutoRotate();
+    }
 
     // Unbounded continuous drag allows seamless infinite transitions past 08 -> 01 and 01 -> 08
     const rawPos = g.startPos - dx / dragDistancePerLook;
@@ -255,6 +302,7 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
     }
 
     if (g.lockedAxis === "x") {
+      stopAutoRotate();
       updateDrag(t.clientX);
     }
   };
@@ -296,6 +344,7 @@ export function LookbookSection({ onSelectGarment }: LookbookSectionProps) {
 
   return (
     <section
+      ref={sectionRef}
       id="lookbook"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}

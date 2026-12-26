@@ -44,7 +44,12 @@ export function GarmentDetailView({
   const flySourceRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const descRef = useRef<HTMLParagraphElement | null>(null);
-  const dragStart = useRef<{ x: number; startRot: number; lastX: number } | null>(null);
+  const dragStart = useRef<{
+    x: number;
+    startSide: "front" | "back";
+    lastX: number;
+    width: number;
+  } | null>(null);
   const swayRef = useRef<HTMLDivElement | null>(null);
   const flyNodesRef = useRef<Set<HTMLElement>>(new Set());
   const addTimersRef = useRef<number[]>([]);
@@ -134,7 +139,7 @@ export function GarmentDetailView({
 
   const handleToggleSide = (target: "front" | "back") => {
     setSide(target);
-    setRotationY(target === "back" ? 180 : 0);
+    setRotationY(0);
     if (swayRef.current) {
       const { gsap } = getGsap();
       gsap.fromTo(
@@ -148,19 +153,35 @@ export function GarmentDetailView({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     setIsDragging(true);
-    dragStart.current = { x: e.clientX, startRot: rotationY, lastX: e.clientX };
+    dragStart.current = {
+      x: e.clientX,
+      startSide: side,
+      lastX: e.clientX,
+      width: e.currentTarget.clientWidth || 320,
+    };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStart.current) return;
-    const dx = e.clientX - dragStart.current.x;
-    const vx = e.clientX - dragStart.current.lastX;
-    dragStart.current.lastX = e.clientX;
+    const drag = dragStart.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const vx = e.clientX - drag.lastX;
+    drag.lastX = e.clientX;
 
-    const nextRot = dragStart.current.startRot + dx * 0.7;
-    setRotationY(nextRot);
-    const norm = ((nextRot % 360) + 360) % 360;
-    setSide(norm > 90 && norm < 270 ? "back" : "front");
+    // Clamp strictly to a single Front <-> Back turn (max 180 deg in either direction)
+    const turnDistance = Math.max(160, Math.min(260, drag.width * 0.65));
+    const clampedDeg = Math.max(-180, Math.min(180, (dx / turnDistance) * 180));
+    const crossed = Math.abs(clampedDeg) > 90;
+    const nextSide = crossed
+      ? drag.startSide === "front"
+        ? "back"
+        : "front"
+      : drag.startSide;
+    const dir = clampedDeg >= 0 ? 1 : -1;
+    const displayAngle = crossed ? clampedDeg - dir * 180 : clampedDeg;
+
+    setSide(nextSide);
+    setRotationY(displayAngle);
 
     if (swayRef.current) {
       const { gsap } = getGsap();
@@ -188,14 +209,8 @@ export function GarmentDetailView({
       });
     }
 
-    const norm = ((rotationY % 360) + 360) % 360;
-    if (norm > 90 && norm < 270) {
-      setSide("back");
-      setRotationY(180);
-    } else {
-      setSide("front");
-      setRotationY(0);
-    }
+    // Settle cleanly onto whichever face is currently visible (0 deg offset, no extra spin)
+    setRotationY(0);
   };
 
   const launchFlyToBag = useCallback(
@@ -371,14 +386,14 @@ export function GarmentDetailView({
 
   if (!garment) return null;
 
-  const visualAngle = side === "back" ? rotationY - 180 : rotationY;
+  const visualAngle = rotationY;
 
   return (
     <div
       ref={dialogRef}
       role="dialog"
       aria-label={`${garment.title} ${garment.colorway} details`}
-      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden transition-colors duration-500"
+      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden overscroll-contain transition-colors duration-500"
       style={{ backgroundColor: garment.studioTone }}
     >
       {/* Top Studio Header */}
