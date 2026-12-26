@@ -393,7 +393,7 @@ export function GarmentDetailView({
       ref={dialogRef}
       role="dialog"
       aria-label={`${garment.title} ${garment.colorway} details`}
-      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden overscroll-contain transition-colors duration-500"
+      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden overscroll-contain transition-colors duration-500 lg:overflow-hidden lg:flex lg:flex-col"
       style={{ backgroundColor: garment.studioTone }}
     >
       {/* Top Studio Header */}
@@ -405,7 +405,7 @@ export function GarmentDetailView({
       />
 
       {/* Sub-bar: Close icon button on right */}
-      <div className="pt-[60px] sm:pt-16 px-5 sm:px-8 lg:px-10 max-w-[1280px] mx-auto flex items-center justify-end">
+      <div className="pt-[60px] sm:pt-16 lg:pt-[62px] px-5 sm:px-8 lg:px-10 max-w-[1280px] w-full mx-auto flex items-center justify-end shrink-0">
         <button
           type="button"
           onClick={onClose}
@@ -417,16 +417,16 @@ export function GarmentDetailView({
       </div>
 
       {/* Main Content Split */}
-      <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 pb-6 sm:pb-8 pt-1 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-8 items-center lg:min-h-[calc(100svh-112px)]">
+      <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-8 lg:px-10 pb-6 sm:pb-8 lg:pb-4 pt-1 lg:pt-0 lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-8 items-center">
         {/* Left: Lifted Single-Hanger Showcase + Front/Back Drag-to-Turn */}
-        <div className="lg:col-span-6 relative flex flex-col items-center justify-center">
+        <div className="lg:col-span-6 lg:h-full lg:min-h-0 relative flex flex-col items-center justify-center">
           {/* Interactive 3D Drag + Pendulum Stage */}
           <div
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="perspective-stage relative w-full max-w-[205px] sm:max-w-[320px] lg:max-w-[440px] aspect-[900/1150] flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y select-none"
+            className="perspective-stage relative w-full max-w-[205px] sm:max-w-[320px] lg:w-auto lg:h-[min(calc(100dvh-180px),520px)] lg:max-w-full aspect-[900/1150] flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y select-none shrink-0"
           >
             {/* Brushed Steel Horizontal Rail Bar Locked to Exact Hook Saddle (9.0435%) */}
             <div
@@ -473,7 +473,7 @@ export function GarmentDetailView({
           </div>
 
           {/* Bottom Controls: Prev/Next on left + Front/Back & Drag Hint */}
-          <div className="w-full max-w-[350px] lg:max-w-[460px] flex flex-wrap items-center justify-between gap-2 mt-1 lg:mt-2">
+          <div className="w-full max-w-[350px] lg:max-w-[440px] flex flex-wrap items-center justify-between gap-2 mt-1 lg:mt-2 shrink-0">
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
@@ -533,15 +533,15 @@ export function GarmentDetailView({
             {garment.indexLabel} — {garment.category}
           </p>
 
-          <div className="min-h-[30px] sm:min-h-[46px] flex items-baseline justify-between gap-x-3 sm:gap-x-4">
+          <div className="min-h-[30px] sm:min-h-[44px] flex items-baseline justify-between gap-x-3 sm:gap-x-4">
             <h2
               ref={titleRef}
-              className={`font-serif text-[clamp(1.68rem,4.3vw,2.75rem)] sm:text-[clamp(2rem,3vw,2.75rem)] leading-[1.06] tracking-[-0.02em] text-[#171614] min-w-0 ${
+              className={`font-serif font-medium text-[clamp(1.5rem,4.1vw,2.65rem)] sm:text-[clamp(2rem,2.9vw,2.75rem)] leading-[1.06] tracking-[-0.015em] text-[#171614] min-w-0 ${
                 isCopyExpanded ? "whitespace-normal" : "truncate lg:overflow-visible lg:whitespace-normal"
               }`}
             >
               <span>{garment.title}</span>{" "}
-              <span className="italic text-[#5c5852] whitespace-nowrap">{garment.colorway}</span>
+              <span className="italic font-normal text-[#5c5852] whitespace-nowrap">{garment.colorway}</span>
             </h2>
 
             <p className="font-mono text-[15px] tabular-nums text-[#171614] shrink-0">
@@ -549,7 +549,7 @@ export function GarmentDetailView({
             </p>
           </div>
 
-          <div className="mt-2 sm:mt-3 min-h-[64px] lg:min-h-[46px]">
+          <div className="mt-2 sm:mt-2.5 min-h-[64px] lg:min-h-[42px]">
             <p
               ref={descRef}
               className={`text-[14px] sm:text-[13.5px] leading-[1.52] sm:leading-[1.55] text-[#4b4843] ${
@@ -579,7 +579,7 @@ export function GarmentDetailView({
           </div>
 
           {/* Size Picker */}
-          <div className="mt-3 sm:mt-5">
+          <div className="mt-3 sm:mt-4">
             <div className="flex items-center justify-between gap-2 text-[12.5px] sm:text-[11.5px] h-[18px] mb-1.5 sm:mb-2">
               <span className="font-medium text-[#171614] shrink-0">Size</span>
               <span className="text-[#6e6a64] truncate">{garment.sizeNote}</span>
@@ -595,7 +595,7 @@ export function GarmentDetailView({
                     type="button"
                     disabled={unavailable}
                     onClick={() => setSelectedSize(size)}
-                    className={`h-10 rounded-lg font-mono text-[12px] sm:text-[11.5px] tracking-[0.06em] transition-all cursor-pointer ${
+                    className={`h-10 lg:h-9 rounded-lg font-mono text-[12px] sm:text-[11.5px] tracking-[0.06em] transition-all cursor-pointer ${
                       unavailable
                         ? "bg-[#ebe7e1]/35 text-[#8b867f]/60 border border-[#171614]/8 line-through cursor-not-allowed"
                         : selected
@@ -611,8 +611,8 @@ export function GarmentDetailView({
           </div>
 
           {/* Responsive Specifications Above Add to Bag: expanded on desktop (lg+), collapsed on mobile */}
-          <div className="mt-3.5 sm:mt-5 border-y border-[#171614]/12 text-[13px] sm:text-[12px]">
-            <div className="py-2 sm:py-2.5 flex items-center justify-between gap-3">
+          <div className="mt-3.5 sm:mt-4 border-y border-[#171614]/12 text-[13px] sm:text-[12px]">
+            <div className="py-2 flex items-center justify-between gap-3">
               <dl className="flex-1 min-w-0 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] items-baseline gap-2.5 sm:gap-3">
                 <dt className="text-[#6e6a64]">Fabric</dt>
                 <dd className="text-[#171614] truncate">{garment.fabricShort}</dd>
@@ -641,11 +641,11 @@ export function GarmentDetailView({
             >
               <div className="overflow-hidden">
                 <dl className="divide-y divide-[#171614]/12">
-                  <div className="py-2 sm:py-2.5 border-t border-[#171614]/12 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] gap-2.5 sm:gap-3">
+                  <div className="py-2 border-t border-[#171614]/12 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] gap-2.5 sm:gap-3">
                     <dt className="text-[#6e6a64]">Fit</dt>
                     <dd className="text-[#171614]">{garment.fitDetail}</dd>
                   </div>
-                  <div className="py-2 sm:py-2.5 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] gap-2.5 sm:gap-3">
+                  <div className="py-2 grid grid-cols-[74px_1fr] sm:grid-cols-[96px_1fr] gap-2.5 sm:gap-3">
                     <dt className="text-[#6e6a64]">Made in</dt>
                     <dd className="text-[#171614]">{garment.madeIn}</dd>
                   </div>
@@ -658,7 +658,7 @@ export function GarmentDetailView({
           <button
             type="button"
             onClick={handleAddToBag}
-            className="mt-3.5 sm:mt-4 w-full h-12 rounded-full bg-[#171614] hover:bg-[#2a2826] text-[#ebe7e1] px-6 flex items-center justify-between text-[14px] sm:text-[13px] font-medium transition-colors cursor-pointer"
+            className="mt-3.5 sm:mt-4 w-full h-12 lg:h-11 rounded-full bg-[#171614] hover:bg-[#2a2826] text-[#ebe7e1] px-6 flex items-center justify-between text-[14px] sm:text-[13px] font-medium transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-2">
               {addState === "adding" ? (
